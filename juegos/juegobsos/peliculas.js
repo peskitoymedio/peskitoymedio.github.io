@@ -504,7 +504,7 @@ window.PELICULAS_BSO = [
   },
   {
     "titulo": "Coco",
-    "consulta": "Remember Me Coco Miguel"
+    "consulta": "Un poco loco Anthony Gonzalez"
   },
   {
     "titulo": "Del Revés",
