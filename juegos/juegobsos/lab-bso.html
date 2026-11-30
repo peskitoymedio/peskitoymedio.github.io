@@ -86,6 +86,7 @@
     #detener { padding: 6px 12px; font-size: .85rem; }
     .barra-fondo { height: 8px; margin-top: 10px; background: rgba(255, 255, 255, .16); border-radius: 99px; overflow: hidden; }
     .barra { height: 100%; width: 0%; background: var(--lab-yellow); }
+    .tiempo { display: block; margin-top: 6px; text-align: right; font-size: .85rem; font-variant-numeric: tabular-nums; opacity: .85; }
     .lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
     .fila {
       display: grid;
@@ -145,7 +146,7 @@
   <main class="lab">
     <header class="lab-header">
       <h1>Laboratorio de BSOs</h1>
-      <p>Herramienta interna para revisar el banco de películas del juego y sus previews. Cada fila permite escuchar la búsqueda en directo, el preview guardado sin cambios y el mismo preview con el ajuste de dB calculado (normalizado a -14 LUFS).</p>
+      <p>Herramienta interna para revisar el banco de películas del juego y sus previews. Cada fila permite escuchar la búsqueda en directo, el preview guardado sin cambios y el mismo preview con el ajuste de dB calculado (normalizado a -14 LUFS). Se reproduce siempre el preview completo, sin recortes.</p>
     </header>
 
     <p class="aviso"><strong>Uso privado:</strong> esta página no está enlazada desde el sitio y está excluida de robots.txt y de los buscadores mediante <code>noindex</code>.</p>
@@ -154,14 +155,6 @@
       <div class="campo">
         <label for="filtro">Buscar por película o término de iTunes</label>
         <input id="filtro" type="search" placeholder="Ej. Starkiller, Williams, alien…" autocomplete="off">
-      </div>
-      <div class="campo" style="flex: 0 1 230px;">
-        <label for="secs">Duración del fragmento</label>
-        <select id="secs">
-          <option value="3">3 segundos · Modo Leyenda</option>
-          <option value="5" selected>5 segundos · Modo Normal</option>
-          <option value="10">10 segundos · Modo Relax</option>
-        </select>
       </div>
       <button id="limpiar" type="button">Limpiar</button>
     </section>
@@ -177,6 +170,7 @@
         <button id="detener" type="button">⏹ Detener</button>
       </div>
       <div class="barra-fondo"><div id="barra" class="barra"></div></div>
+      <span id="tiempo" class="tiempo">0,0 s / 0,0 s</span>
     </section>
 
     <ul id="lista" class="lista"></ul>
@@ -204,10 +198,14 @@
       const cachePruebas = new Map();   // descripción probada -> Promise de itunesPreview
       const resultadosPrueba = new Map();
       const editores = new Map();       // consulta original -> texto en edición
-      let secs = 5, timer = null, activo = null, ultimoBoton = null, idRepro = 0;
+      let activo = null, ultimoBoton = null, idRepro = 0;
 
       const normaliza = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       const detalles = r => r.pista + (r.artista ? ' · ' + r.artista : '') + (r.album ? ' — Álbum: ' + r.album : '');
+      const segs = n => (Number.isFinite(n) ? Math.max(0, n) : 0).toFixed(1).replace('.', ',');
+      const marcarTiempo = () => {
+        $('tiempo').textContent = segs(audio.currentTime) + ' s / ' + segs(audio.duration) + ' s';
+      };
 
       function buscar(texto, cacheMap, resultadoMap) {
         if (!cacheMap.has(texto)) {
@@ -230,11 +228,11 @@
 
       function parar() {
         idRepro++;
-        clearTimeout(timer);
-        timer = null;
+        audio.ontimeupdate = null;
         audio.pause();
         $('barra').style.transition = 'none';
         $('barra').style.width = '0%';
+        $('tiempo').textContent = '0,0 s / 0,0 s';
         $('panel').hidden = true;
         if (activo) { activo.closest('li').classList.remove('activo'); activo = null; }
         if (ultimoBoton) {
@@ -274,11 +272,16 @@
 
         const barra = $('barra');
         barra.style.transition = 'none';
-        barra.style.width = '100%';
-        void barra.offsetWidth;
-        barra.style.transition = 'width ' + secs + 's linear';
         barra.style.width = '0%';
-        timer = setTimeout(parar, secs * 1000);
+        marcarTiempo();
+        audio.ontimeupdate = () => {
+          if (id !== idRepro) return;
+          const d = audio.duration;
+          barra.style.width = (Number.isFinite(d) && d > 0
+            ? Math.min(100, (audio.currentTime / d) * 100)
+            : 0) + '%';
+          marcarTiempo();
+        };
         return true;
       }
 
@@ -475,7 +478,6 @@
 
       $('filtro').addEventListener('input', render);
       $('limpiar').addEventListener('click', () => { $('filtro').value = ''; render(); $('filtro').focus(); });
-      $('secs').addEventListener('change', e => { secs = +e.target.value; parar(); });
       $('detener').addEventListener('click', parar);
       audio.addEventListener('ended', parar);
 

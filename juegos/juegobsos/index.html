@@ -944,16 +944,50 @@
         }else{ audioUnlocked=true; unlockingAudio=false; }
       }catch(e){ audioUnlocked=false; unlockingAudio=false; }
     }
-    // Modo único: 5 segundos de escucha por pista.
-    let rounds=[],r=0,score=0,secs=5,startT=0,timer=null,answered=false,results=[];
+    // Modo único: 5 segundos de escucha por pista desde un punto aleatorio
+    // del preview, con 1 s de margen para evitar silencios de inicio y fin.
+    const SEGS=5, MARGEN=1;
+    let rounds=[],r=0,score=0,secs=SEGS,startT=0,timer=null,answered=false,results=[];
     // playId invalida cargas/reproducciones pendientes al repetir, responder o
     // cambiar de ronda. audioStarted evita reiniciar startT en los reintentos.
-    let playId=0,pendingPlaying=null,pendingTimeout=null,audioStarted=false;
+    let playId=0,pendingPlaying=null,pendingTimeout=null,pendingMetaDone=null,audioStarted=false;
 
     // La búsqueda vive en itunes-preview.js, compartida con el laboratorio privado
     // Se guarda el preview completo para aplicar su dB de ajuste al reproducirlo.
     const itunes=async term=>window.itunesPreview(term);
     const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+    // El inicio se elige UNA vez por ronda y se guarda en la ronda: al volver a
+    // pulsar el disco se repite el MISMO fragmento (no se puede "rerollear").
+    function inicioAleatorio(dur){
+      const util=Number.isFinite(dur) ? Math.max(0,dur-SEGS-2*MARGEN) : 0;
+      return util>0 ? MARGEN+Math.random()*util : 0;
+    }
+    function elegirInicio(cur){
+      if(typeof cur.start==='number') return Promise.resolve(cur.start);
+      if(audio.readyState>=1 && Number.isFinite(audio.duration) && audio.currentSrc===cur.url){
+        cur.start=inicioAleatorio(audio.duration);
+        return Promise.resolve(cur.start);
+      }
+      // iOS no permite fijar currentTime hasta tener metadata. Si no llega a
+      // tiempo, se cae al inicio del preview para no bloquear la partida.
+      return new Promise(resolve=>{
+        let resuelto=false;
+        const finish=(valor,guardar)=>{
+          if(resuelto) return;
+          resuelto=true;
+          audio.removeEventListener('loadedmetadata',onMeta);
+          clearTimeout(t);
+          if(pendingMetaDone===finish) pendingMetaDone=null;
+          if(guardar) cur.start=valor;
+          resolve(valor);
+        };
+        const onMeta=()=>finish(inicioAleatorio(audio.duration),true);
+        const t=setTimeout(()=>finish(0,true),3000);
+        pendingMetaDone=finish;
+        audio.addEventListener('loadedmetadata',onMeta);
+      });
+    }
 
     $('go').onclick=async()=>{
       unlockAudio(); // debe ejecutarse dentro del tap, antes de cualquier await
@@ -996,6 +1030,7 @@
     function clearPendingPlay(){
       if(pendingPlaying){ audio.removeEventListener('playing', pendingPlaying); pendingPlaying=null; }
       clearTimeout(pendingTimeout); pendingTimeout=null;
+      if(pendingMetaDone){ const done=pendingMetaDone; pendingMetaDone=null; done(0,false); }
     }
 
     // Cualquier corte (respuesta, repetición o ronda nueva) invalida la carga
@@ -1013,14 +1048,18 @@
     // 'playing' confirma que el navegador ya está emitiendo audio (en iPhone
     // puede haber varios segundos de descarga/decodificación). Mientras tanto
     // la barra queda llena pero detenida y se avisa al usuario.
-    function playClip(){
+    async function playClip(){
       stopClip();
       const id=playId;
+      const cur=rounds[r];
       const bar=$('prog');
       bar.style.transition="none"; bar.style.width="100%";
       $('vinyl').classList.remove('spin');
       if(!answered) $('msg').textContent="Cargando audio…";
-      try{ audio.currentTime=0; }catch(e){}
+
+      const inicio=await elegirInicio(cur);
+      if(id!==playId || answered) return;
+      try{ audio.currentTime=inicio; }catch(e){ try{ audio.currentTime=0; }catch(e2){} }
 
       const fail=()=>{
         if(timer || id!==playId || answered) return;
@@ -1031,8 +1070,8 @@
       pendingPlaying=()=>{
         if(id!==playId || answered) return;
         clearPendingPlay();
-        // startT marca el primer sonido real de la ronda. Al repetir se
-        // reinicia la escucha, pero no el bonus de rapidez.
+        // 'playing' llega después del seek: startT marca el primer sonido real
+        // de la ronda. Al repetir se reinicia la escucha, no el bonus de rapidez.
         if(!audioStarted){ startT=Date.now(); audioStarted=true; }
         $('vinyl').classList.add('spin');
         if(!answered) $('msg').textContent="";
