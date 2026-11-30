@@ -10,17 +10,24 @@ Uso:
   python3 generar-previews.py                       # solo las que faltan
   python3 generar-previews.py --term "Jaws Main"    # regenera las que coincidan
   python3 generar-previews.py --forzar              # regenera todas
-  python3 generar-previews.py --espera 2            # cambia la pausa entre consultas
+  python3 generar-previews.py --espera 2            # pausa entre consultas y descargas
+  python3 generar-previews.py --no-medir            # no calcular los dB
 
-Apple bloquea la IP si recibe demasiadas peticiones seguidas, así que las
-consultas se hacen de una en una con una pausa entre ellas.
+Además del preview, el catálogo guarda `lufs`, `tp` y `db` (dB de ajuste para
+llegar a -14 LUFS sin pasar de -1 dBTP). La medición se hace una sola vez por
+URL con ffmpeg y se reutiliza en ejecuciones posteriores; si la URL cambia, se
+vuelve a medir. Apple bloquea la IP si recibe demasiadas peticiones seguidas,
+así que tanto las búsquedas como las descargas de audio se hacen de una en una
+con la misma pausa.
 """
 import argparse
 import datetime
 import json
 import pathlib
 import re
+import shutil
 import socket
+import subprocess
 import time
 import urllib.parse
 import urllib.request
@@ -36,6 +43,12 @@ UA = (
 )
 socket.setdefaulttimeout(15)
 REINTENTOS = 2
+
+# Normalización de loudness: -14 LUFS es el objetivo habitual de streaming.
+# El pico se limita a -1 dBTP para que subir los temas silenciosos no recorte.
+OBJETIVO_LUFS = -14.0
+TECHO_DBTP = -1.0
+MAX_SUBIDA_DB = 20.0
 
 
 def consultas():
@@ -155,6 +168,80 @@ def buscar(term):
     return term, None
 
 
+def recalcular_db(previews):
+    """Calcula `db` a partir de la loudness ya medida, sin volver a descargar."""
+    for entrada in previews.values():
+        if not isinstance(entrada, dict):
+            continue
+        entrada.pop("db", None)
+        if entrada.get("lufs") is None or entrada.get("tp") is None:
+            continue
+        db = min(
+            OBJETIVO_LUFS - entrada["lufs"],
+            TECHO_DBTP - entrada["tp"],
+            MAX_SUBIDA_DB,
+        )
+        entrada["db"] = round(db, 2)
+
+
+def medir(previews, espera, total):
+    """Mide LUFS y pico de las URLs aún no medidas, con pausa entre descargas."""
+    if not shutil.which("ffmpeg"):
+        print("ffmpeg no disponible: se omiten los dB (el juego suena como antes).")
+        return
+    pendientes = [
+        clave for clave, entrada in previews.items()
+        if isinstance(entrada, dict) and entrada.get("url")
+        and (entrada.get("lufs") is None or entrada.get("tp") is None)
+    ]
+    if not pendientes:
+        return
+    print(f"Midiendo loudness de {len(pendientes)} previews…")
+    for i, clave in enumerate(pendientes, 1):
+        entrada = previews[clave]
+        audio = b""
+        for intento in range(REINTENTOS):
+            try:
+                req = urllib.request.Request(
+                    entrada["url"], headers={"User-Agent": UA}
+                )
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    audio = resp.read()
+                break
+            except Exception:
+                if intento == REINTENTOS - 1:
+                    audio = b""
+                else:
+                    time.sleep(5 * (intento + 1))
+        if audio:
+            proc = subprocess.run(
+                ["ffmpeg", "-nostdin", "-hide_banner", "-i", "pipe:0",
+                 "-af", "loudnorm=I=-14:TP=-1:LRA=11:print_format=json",
+                 "-f", "null", "-"],
+                input=audio,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+            )
+            salida = proc.stderr.decode("utf-8", "replace")
+            lufs = re.search(r'"input_i"\s*:\s*"([^"]+)"', salida)
+            pico = re.search(r'"input_tp"\s*:\s*"([^"]+)"', salida)
+            try:
+                valor_lufs = float(lufs.group(1))
+                valor_tp = float(pico.group(1))
+                if valor_lufs != float("-inf") and valor_tp != float("-inf"):
+                    entrada["lufs"] = round(valor_lufs, 2)
+                    entrada["tp"] = round(valor_tp, 2)
+            except (AttributeError, ValueError):
+                pass
+        if i % 10 == 0:
+            recalcular_db(previews)
+            guardar(previews, total)
+            print(f"  medidas {i}/{len(pendientes)}")
+        if i < len(pendientes):
+            time.sleep(espera)
+    recalcular_db(previews)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Genera previews.js para el juego de BSOs.")
     ap.add_argument("--term", action="append", default=[],
@@ -162,7 +249,9 @@ def main():
     ap.add_argument("--forzar", action="store_true",
                     help="Regenera todas las consultas, incluidas las ya guardadas.")
     ap.add_argument("--espera", type=float, default=1.5,
-                    help="Segundos de pausa entre consultas (por defecto, 1.5).")
+                    help="Pausa entre consultas y entre descargas de audio (1.5 s).")
+    ap.add_argument("--no-medir", action="store_true",
+                    help="No medir la loudness ni calcular los dB de ajuste.")
     args = ap.parse_args()
 
     terms = consultas()
@@ -194,6 +283,9 @@ def main():
             print(f"  {i}/{len(pendientes)}")
         if i < len(pendientes):
             time.sleep(args.espera)
+    if not args.no_medir:
+        medir(previews, args.espera, len(terms))
+    recalcular_db(previews)
     cambiado = guardar(previews, len(terms))
     estado = "Actualizado" if cambiado else "Sin cambios"
     print(f"{estado}: previews.js {len(previews)}/{len(terms)} previews")

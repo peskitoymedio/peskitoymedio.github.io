@@ -848,7 +848,7 @@
       document.head.appendChild(localScript);
     }else setCardImages();
     if(document.fonts) document.fonts.ready.then(redrawCard);
-    const audio=new Audio(); audio.preload="auto"; audio.setAttribute('playsinline','');
+    const audio=new Audio(); audio.crossOrigin="anonymous"; audio.preload="auto"; audio.setAttribute('playsinline','');
     // iOS solo permite reproducir audio dentro de un gesto del usuario. Este WAV
     // silencioso de 10 ms se reproduce en el primer tap y desbloquea el elemento
     // para que playClip() pueda arrancar las pistas después de la carga. Solo se
@@ -858,6 +858,8 @@
     function unlockAudio(){
       if(audioUnlocked || unlockingAudio) return;
       unlockingAudio=true;
+      // Dentro del tap: crea y resume el AudioContext antes de cualquier await.
+      if(window.pymAudioDesbloquear) window.pymAudioDesbloquear(audio);
       try{
         audio.src=SILENT_WAV;
         const p=audio.play();
@@ -874,7 +876,8 @@
     let playId=0,pendingPlaying=null,pendingTimeout=null,audioStarted=false;
 
     // La búsqueda vive en itunes-preview.js, compartida con el laboratorio privado
-    const itunes=async term=>{const r=await window.itunesPreview(term);return r?r.url:null};
+    // Se guarda el preview completo para aplicar su dB de ajuste al reproducirlo.
+    const itunes=async term=>window.itunesPreview(term);
     const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 
     $('go').onclick=async()=>{
@@ -884,7 +887,7 @@
       $('go').disabled=true; $('loadmsg').textContent="Preparando bandas sonoras…";
       const pool=shuffle(FILMS); rounds=[];
       for(const f of pool){ if(rounds.length>=10)break;
-        const url=await itunes(f[1]); if(url) rounds.push({title:f[0],url});
+        const r=await itunes(f[1]); if(r&&r.url) rounds.push({title:f[0],url:r.url,db:r.db});
         $('loadmsg').textContent=`Cargando bandas sonoras… ${rounds.length}/10`; }
       $('go').disabled=false;
       if(rounds.length<4){$('loadmsg').textContent="No he podido cargar suficientes bandas sonoras. Revisa la conexión e inténtalo otra vez.";return}
@@ -977,6 +980,7 @@
       $('rnd').textContent=r+1;
       audioStarted=false; startT=0;
       const cur=rounds[r];
+      if(window.pymAplicarDb) window.pymAplicarDb(audio,cur.db);
       audio.src=cur.url;
       playClip();
 

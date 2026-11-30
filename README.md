@@ -136,7 +136,7 @@ La web incluye un minijuego online autocontenido en `juegos/juegobsos/index.html
 
 ### Cómo funciona
 
-El banco de películas vive en `juegos/juegobsos/peliculas.js` (`window.PELICULAS_BSO`): cada entrada guarda `titulo` y `consulta` (término de búsqueda). Se carga como script en vez de como `.json` para que el juego siga funcionando con `file://`, donde `fetch()` sería bloqueado por CORS. La búsqueda de previews está en `itunes-preview.js` (`itunes.apple.com/search`, JSONP), compartida por el juego y por el laboratorio. Al iniciar una partida se barajan las películas, se cargan hasta 10 previews válidas y se juega ronda por ronda contra el reloj.
+El banco de películas vive en `juegos/juegobsos/peliculas.js` (`window.PELICULAS_BSO`): cada entrada guarda `titulo` y `consulta` (término de búsqueda). Se carga como script en vez de como `.json` para que el juego siga funcionando con `file://`, donde `fetch()` sería bloqueado por CORS. La búsqueda de previews está en `itunes-preview.js` (`itunes.apple.com/search`, JSONP), compartida por el juego y por el laboratorio. `previews.js` guarda además `lufs`, `tp` y `db`: `generar-previews.py` mide cada preview una sola vez con ffmpeg (objetivo -14 LUFS, pico máximo -1 dBTP) y `pymAplicarDb()` aplica ese ajuste al reproducirlo con Web Audio, sin volver a descargar ni medir en cada partida. Al iniciar una partida se barajan las películas, se cargan hasta 10 previews válidas y se juega ronda por ronda contra el reloj.
 
 Cada ronda muestra:
 - Un reproductor animado (vinilo) que se puede pulsar para volver a escuchar la pista.
@@ -189,11 +189,11 @@ juegos/juegobsos/
   config.js             URL y clave pública de Supabase (vacías = ranking off)
   supabase-setup.sql    Esquema, RPC y reglas del ranking (fuente de verdad)
   peliculas.js          Banco externo de películas (titulo + consulta)
-  itunes-preview.js     Búsqueda de previews compartida con el laboratorio
-  previews.js           Caché/localizador de previews
-  generar-previews.py   Generación de la caché de previews
+  itunes-preview.js     Búsqueda de previews y ajuste de dB compartido con el laboratorio
+  previews.js           Caché/localizador de previews con loudness y dB de ajuste
+  generar-previews.py   Generación de la caché y medición de loudness (ffmpeg, con pausa entre descargas)
   card-images-local.js  Imágenes locales para la tarjeta de resultado
-  lab-bso.html          Laboratorio privado: listado, filtro, test de previews y prueba de descripciones alternativas (noindex + robots.txt)
+  lab-bso.html          Laboratorio privado: listado, filtro, test de previews, comparación sin/sin ajuste de dB y prueba de descripciones alternativas (noindex + robots.txt)
   og-image.png          Imagen de vista previa para redes sociales
 ```
 

@@ -13,6 +13,14 @@
  * vez sin caché antes de acudir a la búsqueda JSONP original; esa búsqueda
  * sigue sirviendo para el laboratorio con textos nuevos y para abrir el juego
  * desde file:// sin el catálogo.
+ *
+ * El catálogo también guarda `db`, calculado una sola vez con ffmpeg al
+ * generar previews.js (loudness -14 LUFS, pico máximo -1 dBTP). Al reproducir,
+ * pymAplicarDb() ajusta el audio con Web Audio para que los temas
+ * silenciosos suenen igual que los demás sin recortar. pymAudioDesbloquear()
+ * debe llamarse dentro de un gesto del usuario para que iOS active el
+ * AudioContext; si Web Audio no está disponible se usa audio.volume como
+ * alternativa parcial (solo puede atenuar).
  */
 (function (w) {
   'use strict';
@@ -102,5 +110,50 @@
     return cargarCatalogo().then(function (cat) {
       return (cat && cat[term]) || null;
     });
+  };
+
+  // Un mismo <audio> solo puede tener un MediaElementAudioSourceNode: se crea
+  // una vez y se reutiliza cambiando solo el valor del nodo de ganancia.
+  var nodos = new WeakMap();
+
+  function nodoGanancia(audio) {
+    var Ctx = w.AudioContext || w.webkitAudioContext;
+    if (!Ctx || !audio) return null;
+    var n = nodos.get(audio);
+    if (!n) {
+      try {
+        n = { ctx: new Ctx() };
+        n.source = n.ctx.createMediaElementSource(audio);
+        n.ganancia = n.ctx.createGain();
+        n.source.connect(n.ganancia);
+        n.ganancia.connect(n.ctx.destination);
+        nodos.set(audio, n);
+      } catch (e) {
+        return null;
+      }
+    }
+    return n;
+  }
+
+  // Llamar desde el primer tap, antes de cualquier await, para iOS.
+  w.pymAudioDesbloquear = function (audio) {
+    var n = nodoGanancia(audio);
+    if (n && n.ctx.state === 'suspended') n.ctx.resume();
+  };
+
+  // `db` positivo sube el tema; negativo lo baja. Sin Web Audio solo se puede
+  // atenuar, así que se clampa a 1 para no romper la reproducción.
+  w.pymAplicarDb = function (audio, db) {
+    var factor = Math.pow(10, (Number(db) || 0) / 20);
+    var n = nodoGanancia(audio);
+    if (n) {
+      audio.volume = 1;
+      var ahora = n.ctx.currentTime;
+      n.ganancia.gain.cancelScheduledValues(ahora);
+      n.ganancia.gain.setValueAtTime(factor, ahora);
+      if (n.ctx.state === 'suspended') n.ctx.resume();
+    } else {
+      audio.volume = Math.max(0, Math.min(1, factor));
+    }
   };
 })(window);
