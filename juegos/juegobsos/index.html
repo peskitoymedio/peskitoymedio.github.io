@@ -196,6 +196,7 @@
       font-weight: 800;
       line-height: 1.45;
       text-align: center;
+      scroll-margin-top: 16px;
     }
     .ranking-felicitacion[hidden] { display: none; }
 
@@ -217,6 +218,22 @@
       box-shadow: 3px 3px 0 #1F7AC9;
     }
     .ranking-animo[hidden] { display: none; }
+
+    .btn-game.stories { background: #E4405F; }
+    .btn-game.stories:hover { background: #C13584; }
+    .card-preview { margin-top: 20px; }
+    .card-preview h3 {
+      font-family: var(--font-display);
+      font-size: 1.6rem;
+      text-align: center;
+      margin: 0 0 12px;
+      color: var(--ink);
+    }
+    #card-story {
+      display: block;
+      max-width: 360px;
+      margin: 0 auto;
+    }
 
     .compartir-destacado { animation: compartir-brillo 1.4s ease-in-out 3; }
     @keyframes compartir-brillo {
@@ -433,16 +450,44 @@
       color: var(--ink);
       margin-top: 8px;
     }
-    ul.res {
-      list-style: none;
-      padding: 0;
-      margin: 24px 0;
-      max-height: 280px;
-      overflow-y: auto;
+    details.resumen-partida {
+      margin: 18px 0 6px;
       border: 3px solid var(--ink);
       border-radius: 14px;
       background: var(--cream);
-      padding: 12px;
+      overflow: hidden;
+    }
+    details.resumen-partida > summary {
+      cursor: pointer;
+      padding: 14px 16px;
+      font-weight: 800;
+      font-size: 1rem;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    details.resumen-partida > summary::-webkit-details-marker { display: none; }
+    details.resumen-partida > summary::after {
+      content: "\25BC";
+      font-size: 0.8rem;
+      color: var(--teal-dark);
+      transition: transform .2s ease;
+    }
+    details.resumen-partida[open] > summary::after { transform: rotate(180deg); }
+    details.resumen-partida > summary:hover { background: rgba(61,185,192,.08); }
+    details.resumen-partida .res-wrap { padding: 0 12px 12px; }
+    ul.res {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      max-height: 280px;
+      overflow-y: auto;
+      border: 2px dashed var(--cream-deep);
+      border-radius: 10px;
+      background: var(--cream);
+      padding: 10px;
     }
     ul.res li {
       padding: 10px 12px;
@@ -708,34 +753,55 @@
         <p class="big" id="final">0</p>
         <p class="hits-line" id="hits">0 de 10 aciertos</p>
         <h2 id="verdict"></h2>
-        <ul class="res" id="res"></ul>
 
         <div class="score-submit" id="score-submit" style="margin: 24px 0 8px; padding: 18px; border: 3px dashed var(--ink); border-radius: 16px; background: rgba(255,197,49,.10);">
           <label for="alias" style="display: block; font-weight: 800; margin-bottom: 8px;">Entra en el ranking</label>
+          <p id="ranking-animo" class="ranking-animo" role="status" aria-live="polite" hidden></p>
           <div class="row">
             <input id="alias" type="text" maxlength="24" autocomplete="nickname" placeholder="Tu alias (máx. 24 caracteres)" style="flex: 1; min-width: 0; padding: 12px 14px; border: 3px solid var(--ink); border-radius: 12px; font: inherit;">
             <button class="btn-game" id="save-score" type="button"><i class="fa-solid fa-trophy" aria-hidden="true"></i> Enviar al ranking</button>
           </div>
           <p class="msg" id="save-msg" role="status" aria-live="polite"></p>
-          <p id="ranking-animo" class="ranking-animo" role="status" aria-live="polite" hidden></p>
           <small>El alias se recuerda en este equipo; si juega otra persona, cámbialo. Solo se guarda si mejora tu marca de hoy. Tu mejor puntuación entra en los rankings diario, semanal e histórico. Al enviar, tu alias y tu puntuación se publican en el ranking.</small>
         </div>
 
-        <p id="ranking-felicitacion" class="ranking-felicitacion" role="status" aria-live="polite" hidden></p>
+        <p id="ranking-felicitacion" class="ranking-felicitacion" role="status" aria-live="polite" tabindex="0" hidden></p>
+
+        <details class="resumen-partida" id="resumen-partida">
+          <summary id="resumen-toggle">Ver tus 10 respuestas</summary>
+          <div class="res-wrap">
+            <ul class="res" id="res"></ul>
+          </div>
+        </details>
+
         <canvas id="card" width="1080" height="1080"></canvas>
         <div class="row" style="margin-top: 24px;">
-          <button class="btn-game" id="share"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Compartir imagen</button>
+          <button class="btn-game" id="share"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Compartir tarjeta</button>
           <button class="btn-game alt" id="dl"><i class="fa-solid fa-download" aria-hidden="true"></i> Descargar</button>
+        </div>
+
+        <div class="card-preview" id="story-preview">
+          <h3>Tarjeta para historia</h3>
+          <canvas id="card-story" width="1080" height="1920"></canvas>
+          <div class="row" style="margin-top: 16px;">
+            <button class="btn-game stories" id="share-story"><i class="fa-brands fa-instagram" aria-hidden="true"></i> Compartir historia</button>
+            <button class="btn-game alt" id="dl-story"><i class="fa-solid fa-download" aria-hidden="true"></i> Descargar historia</button>
+          </div>
+          <p id="story-estado" class="msg" role="status" aria-live="polite" hidden></p>
+        </div>
+
+        <div class="row" style="margin-top: 24px;">
           <button class="btn-game alt" id="again"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Otra partida</button>
           <a class="btn-game" href="./ranking.html"><i class="fa-solid fa-trophy" aria-hidden="true"></i> Ver ranking</a>
         </div>
+
         <div class="share-links" id="share-links">
           <a id="sx" target="_blank" rel="noopener" title="Abre el menú de compartir con la imagen (o X / Twitter si tu navegador no lo admite)"><i class="fa-brands fa-x-twitter"></i> X / Twitter</a>
           <a id="swa" target="_blank" rel="noopener" title="Abre el menú de compartir con la imagen (o WhatsApp si tu navegador no lo admite)"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>
           <a id="sfb" target="_blank" rel="noopener" title="Abre el menú de compartir con la imagen (o Facebook si tu navegador no lo admite)"><i class="fa-brands fa-facebook"></i> Facebook</a>
           <a id="stg" target="_blank" rel="noopener" title="Abre el menú de compartir con la imagen (o Telegram si tu navegador no lo admite)"><i class="fa-brands fa-telegram"></i> Telegram</a>
         </div>
-        <small style="margin-top: 20px;">Los botones abren el menú de compartir de tu dispositivo <strong>con la tarjeta y el resumen de películas adjuntos</strong> cuando el navegador lo permite (móviles y navegadores compatibles). Si no, abren la red social correspondiente: usa «Descargar» para adjuntar la tarjeta a mano.</small>
+        <small style="margin-top: 20px;">Los botones de imagen abren el menú de compartir de tu dispositivo <strong>con la tarjeta y el resumen de películas adjuntos</strong> cuando el navegador lo permite (móviles y navegadores compatibles). «Compartir historia» usa una tarjeta vertical 9:16; si el navegador no puede adjuntarla, se descarga y puedes subirla desde Instagram → Historia → galería. Si no hay menú nativo, los enlaces abren la red social correspondiente: usa «Descargar» para adjuntar la tarjeta a mano.</small>
         <button type="button" class="pwa-install-link" hidden>Instalar el juego en este dispositivo</button>
       </section>
     </div>
@@ -811,9 +877,18 @@
     const $=id=>document.getElementById(id);
     // Datos del ranking que se añaden a la tarjeta tras enviar la partida.
     let cardMeta = null;
-    // Redibuja la tarjeta cuando lleguen las imágenes o la fuente (métricas distintas)
+    let veredictoTexto = "";
+    // Blobs preparados al terminar (y tras enviar) para no perder la activation
+    // del click mientras se genera la imagen al compartir.
+    let cardBlobCache = null, storyBlobCache = null;
+    // Redibuja ambas tarjetas cuando lleguen las imágenes o la fuente (métricas distintas)
     const redrawCard=()=>{
-      if(!$('end').classList.contains('hidden')) drawCard(results.filter(x=>x.ok).length);
+      if(!$('end').classList.contains('hidden')){
+        const hits=results.filter(x=>x.ok).length;
+        drawCard(hits);
+        drawStoryCard(hits);
+        prepararBlobs();
+      }
     };
     // Malcolm cambia según los aciertos; el 7 conserva la imagen del equipo.
     // crop = [x,y,ancho,alto] del contenido no transparente de cada PNG.
@@ -1002,9 +1077,9 @@
       if(answered) return; answered=true;
       stopClip();
       // Milisegundos enteros desde el primer 'playing' real de la ronda. Si se
-      // responde antes de que suene el audio, startT sigue a 0 y no hay bonus
-      // de rapidez. El servidor aplica la MISMA fórmula (least(ms,5000)).
-      const ms=Math.round(Date.now()-startT);
+      // responde antes de que suene el audio, no hay bonus de rapidez
+      // (5000 ms = 100 puntos). El servidor aplica la MISMA fórmula.
+      const ms=startT>0 ? Math.min(600000, Math.max(0, Math.round(Date.now()-startT))) : 5000;
       const ok=(chosen===c);
       let pts=0;
       if(ok){
@@ -1053,13 +1128,18 @@
         "🎯 ¡Solo una! Estás a un compás de la perfección.",
         "🏆 ¡Maestro Absoluto de las BSOs! ¡Malcolm está orgulloso de ti!"
       ];
-      $('verdict').textContent=VEREDICTOS[hits]||"";
+      veredictoTexto=$('verdict').textContent=VEREDICTOS[hits]||"";
 
       const ul=$('res'); ul.innerHTML="";
       results.forEach(x=>{
         ul.innerHTML+=`<li><span>${x.round}.</span> <strong style="flex:1">${x.title}</strong> ${x.ok?'<span style="color:var(--green)">✓ +'+x.pts+'</span>':'<span style="color:var(--red)">✗ ('+x.chosen+')</span>'}</li>`;
       });
+      $('resumen-partida').open=false;
+      $('resumen-toggle').textContent=`Ver tus 10 respuestas (${hits}/10 aciertos)`;
+      $('story-estado').hidden=true; $('story-estado').textContent="";
       drawCard(hits);
+      drawStoryCard(hits);
+      prepararBlobs();
       updateShareLinks(hits);
       if (window.PYMRanking) window.PYMRanking.initGameForm();
       actualizarAnimo();
@@ -1093,15 +1173,67 @@
       ctx.closePath();
     }
 
-    // Rayo vectorial para la pole del día (mismo trazo que la insignia del ranking).
-    function drawRayo(ctx,x,y,tam,color){
+    // Iconos vectoriales de insignias: mismos trazos y paleta que el ranking.
+    const COLOR_INS={corona:"#FFD166",trofeo:"#FF8A5B",medalla:"#B9F27C",pole:"#6FD6FF"};
+    function drawInsignia(ctx,tipo,x,y,tam,color){
       ctx.save();
       ctx.translate(x,y); ctx.scale(tam,tam);
-      ctx.beginPath();
-      ctx.moveTo(.62,.02); ctx.lineTo(.16,.56); ctx.lineTo(.45,.56);
-      ctx.lineTo(.36,.98); ctx.lineTo(.85,.40); ctx.lineTo(.55,.40);
-      ctx.closePath(); ctx.fillStyle=color; ctx.fill();
+      ctx.fillStyle=color; ctx.strokeStyle=color;
+      if(tipo==="corona"){
+        ctx.beginPath();
+        ctx.moveTo(.04,.34); ctx.lineTo(.17,.09);
+        ctx.quadraticCurveTo(.31,.35,.5,.07);
+        ctx.quadraticCurveTo(.69,.35,.83,.09);
+        ctx.lineTo(.96,.34); ctx.lineTo(.88,.60);
+        ctx.lineTo(.12,.60); ctx.closePath(); ctx.fill();
+        ctx.fillRect(.12,.66,.76,.16);
+        ctx.fillStyle="rgba(255,255,255,0.65)";
+        [[.17,.09],[.5,.07],[.83,.09]].forEach(p=>{
+          ctx.beginPath(); ctx.arc(p[0],p[1],.045,0,Math.PI*2); ctx.fill();
+        });
+      }else if(tipo==="trofeo"){
+        ctx.beginPath(); ctx.moveTo(.22,.12); ctx.lineTo(.78,.12);
+        ctx.quadraticCurveTo(.75,.58,.5,.64);
+        ctx.quadraticCurveTo(.25,.58,.22,.12); ctx.fill();
+        ctx.lineWidth=.07;
+        ctx.beginPath(); ctx.arc(.2,.27,.13,Math.PI*1.5,Math.PI*.5,true); ctx.stroke();
+        ctx.beginPath(); ctx.arc(.8,.27,.13,Math.PI*.5,Math.PI*1.5,true); ctx.stroke();
+        ctx.fillRect(.45,.62,.1,.18); ctx.fillRect(.32,.8,.36,.1);
+      }else if(tipo==="pole"){
+        ctx.beginPath();
+        ctx.moveTo(.62,.02); ctx.lineTo(.16,.56); ctx.lineTo(.45,.56);
+        ctx.lineTo(.36,.98); ctx.lineTo(.85,.40); ctx.lineTo(.55,.40);
+        ctx.closePath(); ctx.fill();
+      }else{
+        ctx.beginPath(); ctx.moveTo(.25,.1); ctx.lineTo(.45,.43);
+        ctx.lineTo(.56,.37); ctx.lineTo(.38,.06); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(.75,.1); ctx.lineTo(.55,.43);
+        ctx.lineTo(.44,.37); ctx.lineTo(.62,.06); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.arc(.5,.63,.27,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle="rgba(11,27,45,0.55)";
+        ctx.beginPath(); ctx.arc(.5,.63,.14,0,Math.PI*2); ctx.fill();
+      }
       ctx.restore();
+    }
+    // Orden igual que en la tabla de insignias del ranking.
+    function insigniasActivas(){
+      const i=(cardMeta&&cardMeta.insignias)||{};
+      const out=[];
+      if(i.historica) out.push({tipo:"corona", n:0});
+      if(i.semanal>0) out.push({tipo:"trofeo", n:i.semanal});
+      if(i.diaria>0) out.push({tipo:"medalla", n:i.diaria});
+      const poles=Math.max(i.poles||0, cardMeta&&cardMeta.pole?1:0);
+      if(poles>0) out.push({tipo:"pole", n:poles});
+      return out;
+    }
+    function medidasInsignias(ctx,tam,numTam){
+      ctx.save(); ctx.font="800 "+numTam+"px 'Outfit', sans-serif";
+      const items=insigniasActivas().map(i=>({
+        ...i,
+        w:tam+(i.n>1?ctx.measureText("×"+i.n).width+6:0)
+      }));
+      ctx.restore();
+      return items;
     }
 
     // Tiempo de respuesta en las acertadas: pastilla reloj al lado del título.
@@ -1164,17 +1296,18 @@
         if(pw>90) ctx.drawImage(peskitos,39,13,1202,1172,1010-pw,45,pw,pw*210/215);
       }
 
-      // Cinta del alias: aparece tras enviar. Si ha hecho pole, se convierte
-      // en un galardón azul con rayo y brillo propio.
+      // Cinta del alias: aparece tras enviar. Las insignias usan los mismos
+      // iconos vectoriales y el mismo orden que la tarjeta del ranking.
       if(cardMeta && cardMeta.alias){
         const esPole=!!cardMeta.pole;
         const etiqueta=esPole?"POLE DEL DÍA · RÉCORD DE":"RÉCORD DE";
-        const insigniaW=esPole?70:0;
+        const icons=medidasInsignias(ctx,26,16);
+        const insigniaW=icons.length?icons.reduce((s,i)=>s+i.w+6,0)-6:0;
         ctx.font="800 22px 'Outfit', sans-serif";
         const etiquetaW=ctx.measureText(etiqueta).width;
         let aliasFont=40;
         ctx.font="900 "+aliasFont+"px 'Outfit', sans-serif";
-        while(ctx.measureText(cardMeta.alias).width>840-insigniaW-etiquetaW-16 && aliasFont>24){
+        while(ctx.measureText(cardMeta.alias).width>936-insigniaW-etiquetaW-16 && aliasFont>24){
           aliasFont-=2; ctx.font="900 "+aliasFont+"px 'Outfit', sans-serif";
         }
         const aliasW=ctx.measureText(cardMeta.alias).width;
@@ -1192,19 +1325,21 @@
         cinta.addColorStop(1,esPole?"#1F7AC9":"#FFC531");
         ctx.fillStyle=cinta; roundRect(ctx,rx,ry,rw,rh,rh/2); ctx.fill();
         ctx.strokeStyle="#0B1B2D"; ctx.lineWidth=6; ctx.stroke();
-        const cy=ry+rh/2+8;
-        if(esPole){
-          const cx=rx+35, centroY=ry+rh/2;
-          ctx.save();
-          ctx.shadowColor="rgba(11,27,45,0.5)"; ctx.shadowBlur=12;
-          ctx.fillStyle="#0B1B2D"; ctx.beginPath(); ctx.arc(cx,centroY,20,0,Math.PI*2); ctx.fill();
-          ctx.restore();
-          ctx.strokeStyle="#FFF6E9"; ctx.lineWidth=3;
-          ctx.beginPath(); ctx.arc(cx,centroY,20,0,Math.PI*2); ctx.stroke();
-          drawRayo(ctx,cx-13,centroY-14,26,"#FFC531");
-        }
-        const x0=rx+24+insigniaW;
+        const cy=ry+rh/2+8, centroY=ry+rh/2;
+        let ix=rx+24;
         ctx.textAlign="left";
+        icons.forEach(ins=>{
+          ctx.fillStyle="#0B1B2D"; ctx.beginPath(); ctx.arc(ix+13,centroY,17,0,Math.PI*2); ctx.fill();
+          ctx.strokeStyle=esPole?"#FFF6E9":"rgba(11,27,45,0.6)"; ctx.lineWidth=2; ctx.stroke();
+          drawInsignia(ctx,ins.tipo,ix,centroY-13,26,esPole?"#FFC531":COLOR_INS[ins.tipo]);
+          if(ins.n>1){
+            ctx.font="800 16px 'Outfit', sans-serif";
+            ctx.fillStyle=esPole?"#FFF6E9":"#0B1B2D"; ctx.textBaseline="middle";
+            ctx.fillText("×"+ins.n,ix+28,centroY+1); ctx.textBaseline="alphabetic";
+          }
+          ix+=ins.w+6;
+        });
+        const x0=rx+24+insigniaW;
         ctx.fillStyle=esPole?"#FFF6E9":"#0B1B2D";
         ctx.font="800 22px 'Outfit', sans-serif";
         ctx.fillText(etiqueta,x0,cy);
@@ -1370,9 +1505,185 @@
       ctx.fillText(cta,540,1015); ctx.textAlign="left";
     }
 
+    // Tarjeta vertical 9:16 para Stories: resultado personal y puestos, sin
+    // desglose de películas. El contenido útil se mantiene entre y≈250 y y≈1560
+    // para evitar las zonas ocupadas por la interfaz de Instagram.
+    function drawStoryCard(hits){
+      const canvas=$('card-story'); if(!canvas) return;
+      const ctx=canvas.getContext('2d');
+      const W=canvas.width, H=canvas.height;
+      ctx.setTransform(1,0,0,1,0,0);
+      ctx.clearRect(0,0,W,H);
+      ctx.textBaseline="alphabetic";
+
+      const bg=ctx.createLinearGradient(0,0,0,H);
+      bg.addColorStop(0,"#0D2138"); bg.addColorStop(0.55,"#0B1B2D"); bg.addColorStop(1,"#071320");
+      ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+      const glow=ctx.createRadialGradient(540,320,20,540,320,560);
+      glow.addColorStop(0,"rgba(61,185,192,0.22)"); glow.addColorStop(1,"rgba(61,185,192,0)");
+      ctx.fillStyle=glow; ctx.fillRect(0,0,W,900);
+
+      ctx.strokeStyle="#FFC531"; ctx.lineWidth=14;
+      roundRect(ctx,26,26,W-52,H-52,36); ctx.stroke();
+      ctx.strokeStyle="rgba(61,185,192,0.45)"; ctx.lineWidth=3;
+      roundRect(ctx,44,44,W-88,H-88,26); ctx.stroke();
+
+      ctx.textAlign="center";
+      ctx.shadowColor="rgba(0,0,0,0.45)"; ctx.shadowBlur=12; ctx.shadowOffsetY=3;
+      ctx.fillStyle="#FFF6E9"; ctx.font="900 78px 'Outfit', sans-serif";
+      ctx.fillText("PESKITO Y MEDIO", W/2, 255);
+      ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+      ctx.fillStyle="#F07000"; ctx.font="900 46px 'Outfit', sans-serif";
+      ctx.fillText("JUEGO DE BANDAS SONORAS", W/2, 312);
+
+      const m=malcolmFor(hits);
+      if(m.img && m.img.complete && m.img.naturalWidth){
+        const c=m.crop, altura=200, anchura=altura*c[2]/c[3];
+        ctx.drawImage(m.img,c[0],c[1],c[2],c[3],(W-anchura)/2,335,anchura,altura);
+      }
+
+      ctx.fillStyle="#FFF6E9"; ctx.font="900 145px 'Outfit', sans-serif";
+      ctx.fillText(String(score), W/2, 680);
+      ctx.fillStyle="#FFC531"; ctx.font="800 44px 'Outfit', sans-serif";
+      ctx.fillText("PUNTOS", W/2, 732);
+
+      ctx.fillStyle="rgba(61,185,192,0.18)"; roundRect(ctx,180,760,720,80,40); ctx.fill();
+      ctx.strokeStyle="#6FD6FF"; ctx.lineWidth=3; ctx.stroke();
+      ctx.fillStyle="#6FD6FF"; ctx.font="900 54px 'Outfit', sans-serif";
+      ctx.fillText(hits+" de 10 aciertos", W/2, 814);
+
+      let y=878;
+      if(cardMeta && cardMeta.alias){
+        const esPole=!!cardMeta.pole;
+        const etiqueta=esPole?"POLE DEL DÍA · RÉCORD DE":"RÉCORD DE";
+        const icons=medidasInsignias(ctx,34,20);
+        const insigniaW=icons.length?icons.reduce((s,i)=>s+i.w+8,0)-8:0;
+        ctx.font="800 30px 'Outfit', sans-serif";
+        const etiquetaW=ctx.measureText(etiqueta).width;
+        let aliasFont=54;
+        ctx.font="900 "+aliasFont+"px 'Outfit', sans-serif";
+        while(ctx.measureText(cardMeta.alias).width>916-insigniaW-etiquetaW-20 && aliasFont>26){
+          aliasFont-=2; ctx.font="900 "+aliasFont+"px 'Outfit', sans-serif";
+        }
+        const total=insigniaW+etiquetaW+20+ctx.measureText(cardMeta.alias).width;
+        const rw=Math.min(980,total+64), rx=(W-rw)/2, ry=y;
+        ctx.fillStyle=esPole?"rgba(31,122,201,0.35)":"rgba(255,197,49,0.18)";
+        roundRect(ctx,rx,ry,rw,74,37); ctx.fill();
+        ctx.strokeStyle=esPole?"#6FD6FF":"#FFC531"; ctx.lineWidth=3; ctx.stroke();
+        ctx.textAlign="left"; ctx.textBaseline="middle";
+        let ix=rx+30;
+        icons.forEach(ins=>{
+          drawInsignia(ctx,ins.tipo,ix,ry+20,34,COLOR_INS[ins.tipo]);
+          if(ins.n>1){
+            ctx.font="800 20px 'Outfit', sans-serif";
+            ctx.fillStyle=COLOR_INS[ins.tipo];
+            ctx.fillText("×"+ins.n,ix+36,ry+38);
+          }
+          ix+=ins.w+8;
+        });
+        const inicio=rx+30+insigniaW;
+        ctx.fillStyle=esPole?"#6FD6FF":"#FFC531"; ctx.font="800 30px 'Outfit', sans-serif";
+        ctx.fillText(etiqueta,inicio,ry+38);
+        ctx.fillStyle="#FFF6E9"; ctx.font="900 "+aliasFont+"px 'Outfit', sans-serif";
+        ctx.fillText(cardMeta.alias,inicio+etiquetaW+20,ry+38);
+        ctx.textBaseline="alphabetic"; ctx.textAlign="center";
+
+        const posiciones=(cardMeta.posiciones||[]).filter(p=>p.puesto).slice(0,4);
+        if(posiciones.length){
+          ctx.font="800 34px 'Outfit', sans-serif";
+          const cols=2, gap=16, pillW=440, pillH=52, startX=(W-(cols*pillW+(cols-1)*gap))/2;
+          posiciones.forEach((p,i)=>{
+            const col=i%cols, row=Math.floor(i/cols);
+            const px=startX+col*(pillW+gap), py=980+row*(pillH+14);
+            ctx.fillStyle="rgba(6,32,47,0.75)"; roundRect(ctx,px,py,pillW,pillH,26); ctx.fill();
+            ctx.strokeStyle="rgba(111,214,255,0.55)"; ctx.lineWidth=2; ctx.stroke();
+            ctx.fillStyle="#6FD6FF";
+            ctx.fillText(p.nombre.toUpperCase()+"  #"+p.puesto, px+pillW/2, py+35);
+          });
+          y=980+Math.ceil(posiciones.length/cols)*(52+14)+10;
+        }else{
+          ctx.fillStyle="#FFD166"; ctx.font="800 38px 'Outfit', sans-serif";
+          ctx.fillText("¡Tu mejor marca de hoy!", W/2, 1015);
+          y=1065;
+        }
+      }else{
+        ctx.fillStyle="#FFD166"; ctx.font="900 48px 'Outfit', sans-serif";
+        ctx.fillText("¿Te atreves a superarme?", W/2, 945);
+        y=1010;
+      }
+
+      // Respuestas + tiempos: grande y aprovechando ancho, con pie separado.
+      const listY=Math.max(y,1015);
+      const footerTop=H-150;
+      const listH=footerTop-listY;
+      ctx.fillStyle="rgba(6,32,47,0.55)"; roundRect(ctx,50,listY,980,listH,24); ctx.fill();
+      ctx.strokeStyle="rgba(111,214,255,0.25)"; ctx.lineWidth=2; ctx.stroke();
+      ctx.textAlign="left";
+      let ry2=listY+46;
+      ctx.fillStyle="#6FD6FF"; ctx.font="800 34px 'Outfit', sans-serif";
+      ctx.fillText("TUS RESPUESTAS", 85, ry2);
+      ry2+=18;
+      const rowH=Math.max(44, Math.floor((listH-78)/10));
+      results.forEach(x=>{
+        const rowY=ry2+Math.floor(rowH*0.68);
+        const color=x.ok?"#7FA83A":"#D9452E";
+        ctx.fillStyle=x.ok?"rgba(127,168,58,0.12)":"rgba(217,69,46,0.12)";
+        roundRect(ctx,72,ry2+2,936,rowH-6,12); ctx.fill();
+        ctx.fillStyle=color; ctx.font="900 32px 'Outfit', sans-serif";
+        ctx.fillText(x.ok?"✓":"✗", 92, rowY);
+        ctx.fillStyle="#FFF6E9"; ctx.font="700 31px 'Outfit', sans-serif";
+        const tiempo=x.ok?tiempoTexto(x.ms):"";
+        // La pastilla se mide con su fuente (28px) ANTES de recortar el título:
+        // medir el título con 28px y pintarlo con 31px hacía que solapara.
+        ctx.save(); ctx.font="700 28px 'Outfit', sans-serif";
+        const w=tiempo?ctx.measureText(tiempo).width+42:0; ctx.restore();
+        const maxW=900-w-(tiempo?14:0);
+        let title=String(x.round)+". "+x.title;
+        while(ctx.measureText(title).width>maxW && title.length>4) title=title.slice(0,-2)+"…";
+        const titleW=ctx.measureText(title).width;
+        ctx.fillText(title, 132, rowY);
+        if(tiempo){
+          ctx.save();
+          ctx.font="700 28px 'Outfit', sans-serif";
+          const h=34, tx=132+titleW+14, top=rowY-27;
+          ctx.fillStyle="rgba(127,168,58,0.18)"; roundRect(ctx,tx,top,w,h,17); ctx.fill();
+          ctx.strokeStyle="rgba(127,168,58,0.55)"; ctx.lineWidth=1.5; ctx.stroke();
+          ctx.strokeStyle=color; ctx.lineWidth=2.2;
+          ctx.beginPath(); ctx.arc(tx+17,rowY-10,8,0,Math.PI*2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(tx+17,rowY-10); ctx.lineTo(tx+17,rowY-14);
+          ctx.moveTo(tx+17,rowY-10); ctx.lineTo(tx+21,rowY-10); ctx.stroke();
+          ctx.fillStyle=color; ctx.textBaseline="middle";
+          ctx.fillText(tiempo,tx+31,rowY-9);
+          ctx.restore();
+        }
+        ry2+=rowH;
+      });
+
+      ctx.textAlign="center";
+      ctx.fillStyle="#FFC531"; ctx.font="800 40px 'Outfit', sans-serif";
+      ctx.fillText("JUEGA EN PESKITOYMEDIO.ES", W/2, H-112);
+      ctx.fillStyle="#DCE8F2"; ctx.font="600 30px 'Outfit', sans-serif";
+      ctx.fillText("@peskitoymedio", W/2, H-70);
+      ctx.textAlign="left";
+    }
+
+    function canvasBlob(canvas){
+      return new Promise(res=>{
+        try{ if(canvas.toBlob) canvas.toBlob(res,"image/png"); else res(null); }
+        catch(e){ res(null); }
+      });
+    }
+    async function prepararBlobs(){
+      try{
+        cardBlobCache=await canvasBlob($('card'));
+        storyBlobCache=await canvasBlob($('card-story'));
+      }catch(e){ cardBlobCache=null; storyBlobCache=null; }
+    }
+
     $('again').onclick=()=>{
-      cardMeta=null;
+      cardMeta=null; cardBlobCache=null; storyBlobCache=null;
       clearTimeout(animoTimer); $('ranking-animo').hidden=true;
+      $('story-estado').hidden=true; $('story-estado').textContent="";
       $('share').classList.remove('compartir-destacado');
       $('share-links').classList.remove('compartir-destacado');
       $('end').classList.add('hidden'); $('start').classList.remove('hidden');
@@ -1392,27 +1703,52 @@
         }catch(e){ return { nombre:nombre, puesto:null }; }
       }));
     }
-    // Aviso antes de enviar: pole del día o entrada estimada en el top 10.
-    // Es una estimación de solo lectura; otro jugador puede adelantarse.
+    // Insignias del alias (corona, trofeos, medallas y poles) para las tarjetas.
+    async function insigniasDe(alias){
+      if(!window.PYMRanking || !window.PYMRanking.puestoInsignias) return null;
+      try{
+        const f=await window.PYMRanking.puestoInsignias(alias);
+        if(!f) return null;
+        return {
+          historica:f.es_campeon_historico===true,
+          semanal:Number(f.victorias_semanales)||0,
+          diaria:Number(f.victorias_diarias)||0,
+          poles:Number(f.poles)||0
+        };
+      }catch(e){ return null; }
+    }
+    // Vista previa de solo lectura. Antes solo avisaba de pole/top 10; ahora
+    // muestra el puesto estimado a todo el mundo para incentivar el envío.
     let animoId=0, animoTimer=null;
+    function aliasActual(){
+      return ($('alias') ? $('alias').value : "").replace(/\s+/g," ").trim().slice(0,24);
+    }
     async function actualizarAnimo(){
       const animo=$('ranking-animo');
       if(!window.PYMRanking || !window.PYMRanking.previsualizarEnvio){
         animo.hidden=true; return;
       }
       const id=++animoId;
-      const alias=$('alias').value.replace(/\s+/g," ").trim().slice(0,24);
       const res=await window.PYMRanking.previsualizarEnvio({
-        alias:alias, puntos:score, aciertos:results.filter(x=>x.ok).length
+        alias:aliasActual(), puntos:score, aciertos:results.filter(x=>x.ok).length
       });
       if(id!==animoId || $('end').classList.contains('hidden')) return;
-      if(!res.disponible || (!res.pole && !res.top10)){
-        animo.hidden=true; animo.classList.remove('es-pole'); return;
-      }
-      animo.textContent=res.pole
-        ? "⚡ ¡Envía ya! Harías la pole del día: serías la primera persona en registrar 5 o más aciertos hoy."
-        : "🏆 ¡Envía ya! Entrarías en el top 10 de hoy (puesto estimado #"+res.puesto+").";
       animo.classList.toggle('es-pole',!!res.pole);
+      if(!res.disponible){
+        animo.textContent=aliasActual()
+          ? "Envía para intentar entrar en el ranking de hoy."
+          : "Escribe tu alias y envía para entrar en el ranking.";
+      }else if(res.pole){
+        animo.textContent="⚡ ¡Envía ya! Harías la pole del día: serías la primera persona en registrar 5 o más aciertos hoy.";
+      }else if(res.top10){
+        animo.textContent="🏆 ¡Envía ya! Entrarías en el top 10 de hoy (puesto estimado #"+res.puesto+").";
+      }else if(res.puesto!=null){
+        animo.textContent="Con esta marca entrarías #"+res.puesto+" de hoy. ¡Envía para aparecer en el ranking!";
+      }else if(res.mejora){
+        animo.textContent="¡Envía para registrar tu mejor marca de hoy!";
+      }else{
+        animo.textContent="Ya tienes una mejor marca guardada hoy; envía para intentar superarla.";
+      }
       animo.hidden=false;
     }
     if($('alias')){
@@ -1429,13 +1765,13 @@
     function textoFelicitacion(alias,posiciones){
       const conPuesto=posiciones.filter(p=>p.puesto);
       if(!conPuesto.length){
-        return `¡Enhorabuena, ${alias}! Tu partida es tu mejor marca de hoy, pero no ha entrado en el top 50. ¡Comparte la tarjeta de abajo! 🎉`;
+        return `¡Enhorabuena, ${alias}! Tu partida es tu mejor marca de hoy, pero no ha entrado en el top 50. ¡Comparte tu tarjeta! 🎉`;
       }
       const partes=conPuesto.map(p=>`puesto ${p.puesto} del ${p.nombre.toLowerCase()}`);
       const lista=partes.length===1
         ? partes[0]
         : partes.slice(0,-1).join(", ")+" y "+partes[partes.length-1];
-      return `¡Enhorabuena, ${alias}! Has entrado en el ${lista}. ¡Comparte la tarjeta de abajo! 🎉`;
+      return `¡Enhorabuena, ${alias}! Has entrado en el ${lista}. ¡Comparte tu tarjeta! 🎉`;
     }
     // ¿La pole de hoy es de esta partida? partida_id puede ser null si el envío
     // no mejoró marca, así que se coteja también puntos, aciertos y frescura.
@@ -1465,6 +1801,24 @@
       return true;
     }
 
+    // Tras enviar, el foco debe quedar en el mensaje de felicitación, arriba.
+    function enfocarFelicitacion(fel){
+      const destino=fel || $('ranking-felicitacion');
+      if(!destino || destino.hidden) return;
+      destino.setAttribute('tabindex','0');
+      // El focus no siempre desplaza en móvil: se fuerza el scroll aparte.
+      try{ destino.focus({preventScroll:true}); }catch(e){ destino.focus(); }
+      const main=$('main');
+      if(main && main.scrollHeight>main.clientHeight &&
+         /auto|scroll/.test(getComputedStyle(main).overflowY)){
+        // En móvil #main es el contenedor con scroll (no window).
+        const delta=destino.getBoundingClientRect().top-main.getBoundingClientRect().top-16;
+        main.scrollTop=Math.max(0,main.scrollTop+delta);
+      }else{
+        destino.scrollIntoView({behavior:"smooth", block:"start"});
+      }
+    }
+
     $('save-score').onclick=async()=>{
       const boton=$('save-score'); const msg=$('save-msg'); const fel=$('ranking-felicitacion');
       const hits=results.filter(x=>x.ok).length;
@@ -1473,7 +1827,7 @@
       fel.hidden=true; fel.textContent="";
       $('share').classList.remove('compartir-destacado');
       $('share-links').classList.remove('compartir-destacado');
-      const alias=$('alias').value.replace(/\s+/g," ").trim().slice(0,24);
+      const alias=aliasActual();
       const res=await window.PYMRanking.enviar({
         puntos:score,
         aciertos:hits,
@@ -1485,16 +1839,20 @@
       msg.textContent=res.mensaje;
       if(!res.ok){ boton.disabled=false; return; }
       const pole=await detectarPolePropia(alias,res.partida,score,hits);
+      const insignias=await insigniasDe(alias);
       if(res.partida==null){
         // No mejora la marca, pero la pole puede ser suya igualmente.
-        cardMeta={ alias:alias, pole:pole };
-        celebrarEnvio(fel,pole,null);
+        cardMeta={ alias:alias, pole:pole, insignias:insignias };
+        if(!celebrarEnvio(fel,pole,null)){
+          fel.textContent=`¡Enhorabuena, ${alias}! Tu marca sigue siendo la mejor de hoy. ¡Comparte tu tarjeta! 🎉`;
+          fel.hidden=false;
+        }
       }else{
         const posiciones=await puestosDe(res.partida);
         const diario=posiciones.find(p=>p.nombre==="Diario");
         const puestoDiario=diario?diario.puesto:null;
         // El galardón sustituye a la píldora de Poles en la tarjeta.
-        cardMeta={ alias:alias, pole:pole,
+        cardMeta={ alias:alias, pole:pole, insignias:insignias,
           posiciones:pole?posiciones.filter(p=>p.nombre!=="Poles"):posiciones };
         if(!celebrarEnvio(fel,pole,puestoDiario)){
           fel.textContent=textoFelicitacion(alias,posiciones);
@@ -1502,7 +1860,12 @@
         }
       }
       updateShareLinks(hits);
-      if(!$('end').classList.contains('hidden')) drawCard(hits);
+      if(!$('end').classList.contains('hidden')){
+        drawCard(hits);
+        drawStoryCard(hits);
+        await prepararBlobs();
+      }
+      enfocarFelicitacion(fel);
       boton.disabled=true;
     };
 
@@ -1540,12 +1903,10 @@
       }catch(e){ return false; }
     }
 
-    function cardBlob(){
-      return new Promise(res=>$('card').toBlob(res,'image/png'));
-    }
-
     async function nativeShare(hits){
-      const file=new File([await cardBlob()],"puntuacion-bsos.png",{type:"image/png"});
+      const blob=cardBlobCache || await canvasBlob($('card'));
+      if(!blob) return;
+      const file=new File([blob],"puntuacion-bsos.png",{type:"image/png"});
       try{
         await navigator.share({
           title:"Mi puntuación en el Juego de BSOs de Peskito y Medio",
@@ -1556,6 +1917,50 @@
       }catch(e){}
     }
 
+    // Web Share no permite elegir la app destino: abre el menú nativo y el
+    // usuario elige Instagram u otra red compatible con Stories. Si no hay
+    // soporte para archivos, se descarga la vertical y se dan instrucciones.
+    async function nativeStoryShare(hits){
+      const estado=$('story-estado');
+      estado.hidden=true; estado.textContent="";
+      const blob=storyBlobCache || await canvasBlob($('card-story'));
+      if(!blob){
+        estado.textContent="No se pudo preparar la tarjeta de historia.";
+        estado.hidden=false; return;
+      }
+      const file=new File([blob],"historia-bsos-peskito-y-medio.png",{type:"image/png"});
+      try{
+        if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+          await navigator.share({
+            title:"Mi historia en el Juego de BSOs de Peskito y Medio",
+            text:shareMessage(hits),
+            url:GAME_URL,
+            files:[file]
+          });
+          return;
+        }
+      }catch(e){
+        if(e && e.name==="AbortError") return;
+      }
+      try{
+        const a=document.createElement('a');
+        a.download="historia-bsos-peskito-y-medio.png";
+        a.href=URL.createObjectURL(blob);
+        a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+        estado.textContent="Tarjeta de historia descargada. Abre Instagram → Historia → galería y selecciónala para compartirla.";
+      }catch(e){
+        estado.textContent="No se pudo descargar la tarjeta. Inténtalo de nuevo.";
+      }
+      estado.hidden=false;
+    }
+
+    function compartirCuadrada(){
+      const hits=results.filter(x=>x.ok).length;
+      if(canAttachFiles()) nativeShare(hits);
+      else $('dl').click();
+    }
+
     ['sx','swa','sfb','stg'].forEach(id=>{
       $(id).addEventListener('click', ev=>{
         if(!canAttachFiles()) return; // se abre el enlace a la red social
@@ -1564,11 +1969,15 @@
       });
     });
 
-    $('share').onclick=()=>{
-      const hits=results.filter(x=>x.ok).length;
-      if(canAttachFiles()) nativeShare(hits);
-      else $('dl').click();
+    $('share').onclick=compartirCuadrada;
+    $('dl-story').onclick=()=>{
+      const blob=storyBlobCache;
+      const a=document.createElement('a');
+      a.download="historia-bsos-peskito-y-medio.png";
+      if(blob){ a.href=URL.createObjectURL(blob); a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
+      else { a.href=$('card-story').toDataURL('png'); a.click(); }
     };
+    $('share-story').onclick=()=>nativeStoryShare(results.filter(x=>x.ok).length);
 
     /* ---------- Menú móvil del juego ---------- */
     const navToggle = document.getElementById('nav-toggle');
