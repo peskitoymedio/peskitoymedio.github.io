@@ -809,5 +809,273 @@ window.PELICULAS_BSO = [
   {
     "titulo": "Maléfica",
     "consulta": "Maleficent Main Theme James Newton Howard"
+  },
+  {
+    "titulo": "Tenet",
+    "consulta": "Tenet Ludwig Goransson Original Motion Picture Soundtrack"
+  },
+  {
+    "titulo": "Dumbo (1941)",
+    "consulta": "Baby Mine Dumbo Betty Noyes"
+  },
+  {
+    "titulo": "Ben-Hur",
+    "consulta": "Ben Hur Chariot Race Ben-Hur Original Motion Picture Soundtrack"
+  },
+  {
+    "titulo": "La Pantera Rosa (1964)",
+    "consulta": "The Pink Panther Theme Henry Mancini The Pink Panther Original Soundtrack"
+  },
+  {
+    "titulo": "Victor o Victoria",
+    "consulta": "Le Jazz Hot Victor Victoria Henry Mancini Original Soundtrack"
+  },
+  {
+    "titulo": "Hatari!",
+    "consulta": "Baby Elephant Walk Henry Mancini Hatari Original Soundtrack"
+  },
+  {
+    "titulo": "Desayuno con diamantes",
+    "consulta": "Moon River Henry Mancini Breakfast at Tiffany's Original Soundtrack"
+  },
+  {
+    "titulo": "Cantando bajo la lluvia",
+    "consulta": "Singin in the Rain Gene Kelly Singin in the Rain Original Soundtrack"
+  },
+  {
+    "titulo": "El puente sobre el río Kwai",
+    "consulta": "Colonel Bogey March The Bridge on the River Kwai Original Soundtrack"
+  },
+  {
+    "titulo": "Éxodo (1960)",
+    "consulta": "Exodus Theme Ernest Gold Exodus Otto Preminger Original Motion Picture Soundtrack"
+  },
+  {
+    "titulo": "Los diez mandamientos",
+    "consulta": "The Ten Commandments Main Title Elmer Bernstein The Ten Commandments Original Soundtrack"
+  },
+  {
+    "titulo": "Los siete magníficos (1960)",
+    "consulta": "The Magnificent Seven Theme Elmer Bernstein The Magnificent Seven Original Soundtrack"
+  },
+  {
+    "titulo": "Espartaco (1960)",
+    "consulta": "Spartacus Main Title Alex North Spartacus Original Soundtrack"
+  },
+  {
+    "titulo": "El Cid",
+    "consulta": "El Cid Miklos Rozsa soundtrack"
+  },
+  {
+    "titulo": "West Side Story (1961)",
+    "consulta": "america West Side Story Original Motion Picture Soundtrack"
+  },
+  {
+    "titulo": "Lawrence de Arabia",
+    "consulta": "Lawrence of Arabia Main Title Maurice Jarre Lawrence of Arabia Original Soundtrack"
+  },
+  {
+    "titulo": "Doctor Zhivago",
+    "consulta": "Lara's Theme Maurice Jarre Doctor Zhivago Great Musical Themes from Broadway to Hollywood"
+  },
+  {
+    "titulo": "Nacida libre",
+    "consulta": "Born Free Main Title John Barry Born Free Original Motion Picture Soundtrack"
+  },
+  {
+    "titulo": "El planeta de los simios (1968)",
+    "consulta": "Planet of the Apes Main Title Jerry Goldsmith Planet of the Apes Original Soundtrack"
+  },
+  {
+    "titulo": "Love Story (1970)",
+    "consulta": "Love Story Original Soundtrack Francis Lai"
+  },
+  {
+    "titulo": "Patton",
+    "consulta": "Patton Main Title Jerry Goldsmith Patton Original Soundtrack"
+  },
+  {
+    "titulo": "Un mundo de fantasía",
+    "consulta": "Pure Imagination Willy Wonka and the Chocolate Factory Original Soundtrack"
+  },
+  {
+    "titulo": "Papillon (1973)",
+    "consulta": "Papillon Main Title Jerry Goldsmith Papillon Original Soundtrack"
+  },
+  {
+    "titulo": "Chinatown",
+    "consulta": "Chinatown Main Theme Jerry Goldsmith Chinatown Original Soundtrack"
+  },
+  {
+    "titulo": "Alguien voló sobre el nido del cuco",
+    "consulta": "One Flew Over the Cuckoo's Nest Main Title Jack Nitzsche Original Soundtrack"
+  },
+  {
+    "titulo": "Barry Lyndon",
+    "consulta": "Barry Lyndon Handel Sarabande"
+  },
+  {
+    "titulo": "La profecía (1976)",
+    "consulta": "Ave Satani Jerry Goldsmith The Omen Original Soundtrack"
+  },
+  {
+    "titulo": "Taxi Driver",
+    "consulta": "Taxi Driver Main Title Bernard Herrmann Taxi Driver Original Soundtrack"
+  },
+  {
+    "titulo": "El expreso de medianoche",
+    "consulta": "Midnight Express Theme Giorgio Moroder Midnight Express Original Soundtrack"
+  },
+  {
+    "titulo": "El hombre elefante",
+    "consulta": "John Morris Elephant Man main title"
+  },
+  {
+    "titulo": "Ragtime",
+    "consulta": "Ragtime Main Title Randy Newman Ragtime Soundtrack from the Motion Picture"
+  },
+  {
+    "titulo": "Oficial y caballero",
+    "consulta": "Up Where We Belong Joe Cocker Jennifer Warnes An Officer and a Gentleman Soundtrack"
+  },
+  {
+    "titulo": "Poltergeist (1982)",
+    "consulta": "Poltergeist The Calling Jerry Goldsmith Poltergeist Original Soundtrack"
+  },
+  {
+    "titulo": "Annie (1982)",
+    "consulta": "Tomorrow Annie Aileen Queen"
+  },
+  {
+    "titulo": "Pasaje a la India",
+    "consulta": "A Passage to India The Emotion And The Strength Maurice Jarre"
+  },
+  {
+    "titulo": "Único testigo",
+    "consulta": "Witness Main Theme Maurice Jarre Witness Original Soundtrack"
+  },
+  {
+    "titulo": "El imperio del sol",
+    "consulta": "Exsultate Justi John Williams Empire of the Sun Original Motion Picture Soundtrack"
+  },
+  {
+    "titulo": "Las brujas de Eastwick",
+    "consulta": "The Witches of Eastwick Main Theme John Williams Original Soundtrack"
+  },
+  {
+    "titulo": "Los intocables de Eliot Ness",
+    "consulta": "The Untouchables Main Theme Ennio Morricone The Untouchables Original Soundtrack"
+  },
+  {
+    "titulo": "Gorilas en la niebla",
+    "consulta": "Gorillas in the Mist Main Theme Maurice Jarre Gorillas in the Mist Original Soundtrack"
+  },
+  {
+    "titulo": "Ghost",
+    "consulta": "Ghost soundtrack Unchained Melody Righteous Brothers"
+  },
+  {
+    "titulo": "El príncipe de las mareas",
+    "consulta": "The Prince of Tides Main Theme James Newton Howard Original Soundtrack"
+  },
+  {
+    "titulo": "Chaplin",
+    "consulta": "Chaplin John Barry soundtrack"
+  },
+  {
+    "titulo": "El cartero (y Pablo Neruda)",
+    "consulta": "Mi Manera Luis Bacalov Il Postino Original Motion Picture Soundtrack"
+  },
+  {
+    "titulo": "Sentido y sensibilidad (1995)",
+    "consulta": "Weep You No More Sad Fountains Sense and Sensibility"
+  },
+  {
+    "titulo": "El jorobado de Notre Dame",
+    "consulta": "The Bells of Notre Dame The Hunchback of Notre Dame David Odgen Stiers"
+  },
+  {
+    "titulo": "El indomable Will Hunting",
+    "consulta": "Good Will Hunting (Original Motion Picture Score) Main Title"
+  },
+  {
+    "titulo": "L.A. Confidential",
+    "consulta": "Bloody Christmas L.A. Confidential"
+  },
+  {
+    "titulo": "The Full Monty",
+    "consulta": "The Full Monty Main Theme Anne Dudley The Full Monty Original Soundtrack"
+  },
+  {
+    "titulo": "Mejor imposible",
+    "consulta": "As Good as It Gets Main Theme"
+  },
+  {
+    "titulo": "Shakespeare in Love",
+    "consulta": "Shakespeare in Love Main Title Stephen Warbeck"
+  },
+  {
+    "titulo": "Patch Adams",
+    "consulta": "Patch Adams Main Theme"
+  },
+  {
+    "titulo": "El violín rojo",
+    "consulta": "Anna's Theme The Red Violin"
+  },
+  {
+    "titulo": "Las cenizas de Ángela",
+    "consulta": "Angela's Ashes John Williams"
+  },
+  {
+    "titulo": "Las normas de la casa de la sidra",
+    "consulta": "The Cider House Rules Main Titles Davis Snell, John Lenehan"
+  },
+  {
+    "titulo": "Chocolat",
+    "consulta": "Chocolat Main Titles Rachel Portman Original Motion Picture Soundtrack"
+  },
+  {
+    "titulo": "Malena",
+    "consulta": "Malèna (Colonna sonora originale del film) Inchini ipocriti"
+  },
+  {
+    "titulo": "Frida",
+    "consulta": "Frida Main Theme Elliot Goldenthal Frida Original Soundtrack"
+  },
+  {
+    "titulo": "El bosque",
+    "consulta": "The Village soundtrack James Newton Howard"
+  },
+  {
+    "titulo": "Brokeback Mountain",
+    "consulta": "Brokeback Mountain Main Theme Gustavo Santaolalla Original Soundtrack"
+  },
+  {
+    "titulo": "Orgullo y prejuicio",
+    "consulta": "Pride and Prejudice 1995 soundtrack"
+  },
+  {
+    "titulo": "Babel",
+    "consulta": "Babel film score Santaolalla"
+  },
+  {
+    "titulo": "El laberinto del fauno",
+    "consulta": "Pan's Labyrinth - Theme from the Motion Picture (Javier Navarette) - Single"
+  },
+  {
+    "titulo": "Slumdog Millionaire",
+    "consulta": "Jai Ho Sukhwinder Singh Slumdog Millionaire"
+  },
+  {
+    "titulo": "1917",
+    "consulta": "1917 Main Theme Thomas Newman 1917 Original Motion Picture Soundtrack"
+  },
+  {
+    "titulo": "La muerte tenía un precio",
+    "consulta": "For a Few Dollars More Main Theme Ennio Morricone Original Soundtrack"
+  },
+  {
+    "titulo": "Por un puñado de dólares",
+    "consulta": "A Fistful of Dollars Main Theme Ennio Morricone Original Soundtrack"
   }
 ];

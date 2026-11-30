@@ -10,9 +10,12 @@ Uso:
   python3 generar-previews.py                       # solo las que faltan
   python3 generar-previews.py --term "Jaws Main"    # regenera las que coincidan
   python3 generar-previews.py --forzar              # regenera todas
+  python3 generar-previews.py --espera 2            # cambia la pausa entre consultas
+
+Apple bloquea la IP si recibe demasiadas peticiones seguidas, así que las
+consultas se hacen de una en una con una pausa entre ellas.
 """
 import argparse
-import concurrent.futures
 import datetime
 import json
 import pathlib
@@ -148,7 +151,7 @@ def buscar(term):
         except Exception:
             if intento == REINTENTOS - 1:
                 return term, None
-            time.sleep(2)
+            time.sleep(5 * (intento + 1))
     return term, None
 
 
@@ -158,6 +161,8 @@ def main():
                     help="Regenera solo las consultas que contengan este texto (repetible).")
     ap.add_argument("--forzar", action="store_true",
                     help="Regenera todas las consultas, incluidas las ya guardadas.")
+    ap.add_argument("--espera", type=float, default=1.5,
+                    help="Segundos de pausa entre consultas (por defecto, 1.5).")
     args = ap.parse_args()
 
     terms = consultas()
@@ -178,16 +183,17 @@ def main():
         pendientes = [t for t in terms if t not in previews]
 
     print(f"Catálogo: {len(previews)}/{len(terms)}. Buscando {len(pendientes)}…")
-    if pendientes:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-            for i, (term, resultado) in enumerate(pool.map(buscar, pendientes), 1):
-                if resultado:
-                    previews[term] = resultado
-                # Checkpoint: si Apple corta la conexión o se agota el tiempo,
-                # lo ya encontrado no se pierde.
-                if i % 20 == 0:
-                    guardar(previews, len(terms))
-                    print(f"  {i}/{len(pendientes)}")
+    for i, term in enumerate(pendientes, 1):
+        _, resultado = buscar(term)
+        if resultado:
+            previews[term] = resultado
+        # Checkpoint: si Apple corta la conexión o se agota el tiempo,
+        # lo ya encontrado no se pierde.
+        if i % 10 == 0:
+            guardar(previews, len(terms))
+            print(f"  {i}/{len(pendientes)}")
+        if i < len(pendientes):
+            time.sleep(args.espera)
     cambiado = guardar(previews, len(terms))
     estado = "Actualizado" if cambiado else "Sin cambios"
     print(f"{estado}: previews.js {len(previews)}/{len(terms)} previews")
