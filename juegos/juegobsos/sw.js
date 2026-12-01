@@ -14,7 +14,7 @@ self.addEventListener("push", (event) => {
   const options = {
     body: data.body || "Tienes novedades en el ranking.",
     icon: data.icon || "../../icons/bso-192.png",
-    badge: data.badge || "../../icons/bso-192.png",
+    badge: data.badge || "../../icons/bso-badge-96.png",
     tag: data.tag || "pym-bso",
     renotify: !!data.renotify,
     data: { url: data.url || "./ranking.html" }
