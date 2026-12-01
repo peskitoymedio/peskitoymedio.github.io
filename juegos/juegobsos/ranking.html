@@ -2186,6 +2186,7 @@
         });
         if (ranking && ranking.initPushUI) ranking.initPushUI();
       }
+      if (ranking && ranking.pushActualizarServiceWorker) ranking.pushActualizarServiceWorker();
 
       $("periodo-fecha").addEventListener("change", e => {
         fecha = e.target.value;

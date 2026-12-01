@@ -310,7 +310,12 @@
   async function pushRegistro() {
     if (!pushSoportado()) return null;
     try {
-      return await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+      const reg = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+      // Fuerza la comprobacion de actualizaciones de sw.js. Sin esto, el
+      // movil puede seguir usando la version antigua (y por tanto el icono
+      // old) hasta 24 h despues del despliegue.
+      try { if (reg && reg.update) await reg.update(); } catch (e) {}
+      return reg;
     } catch (e) {
       return null;
     }
@@ -341,6 +346,18 @@
           p_endpoint: json.endpoint,
           p_alias: alias
         });
+      } catch (e) {}
+    })();
+  }
+
+  // Fuerza la descarga de sw.js sin esperar a la siguiente navegacion.
+  // Necesario para que los cambios de icono del badge se apliquen rapido.
+  function pushActualizarServiceWorker() {
+    if (!pushSoportado()) return;
+    (async () => {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration("./");
+        if (reg && reg.update) await reg.update();
       } catch (e) {}
     })();
   }
@@ -593,6 +610,7 @@
     detalles: detalles,
     initGameForm: initGameForm,
     pushSoportado: pushSoportado,
+    pushActualizarServiceWorker: pushActualizarServiceWorker,
     pushActivar: pushActivar,
     pushDesactivar: pushDesactivar,
     pushGuardarPrefs: pushGuardarPrefs,
