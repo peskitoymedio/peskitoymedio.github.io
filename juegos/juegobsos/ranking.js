@@ -7,6 +7,7 @@
   const base = String(cfg.supabaseUrl || "").replace(/\/+$/, "");
   const key = String(cfg.supabaseAnonKey || "");
   const configurado = !!(base && key);
+  const pushVapidPublicKey = String(cfg.pushVapidPublicKey || "");
 
   const ID_KEY = "pym-bso-jugador-id";
   const ALIAS_KEY = "pym-bso-alias";
@@ -118,6 +119,9 @@
       });
       tokenPartida = null;
       escribir(ALIAS_KEY, alias);
+      // Si hay push activo, el alias de la suscripción debe seguir al del ranking.
+      // Se hace en segundo plano para no retrasar ni condicionar el guardado de puntos.
+      sincronizarAliasPush(alias);
       // null = la partida no ha mejorado la marca de hoy y no entra en ranking.
       return {
         ok: true,
@@ -247,6 +251,311 @@
     return rpc("detalles_partida", { p_id: Number(id) });
   }
 
+  // --- Notificaciones push (opt-in, best-effort) ---
+  const PUSH_PREFS = [
+    ["superado_diario", "Que alguien supere mi mejor marca diaria"],
+    ["superado_semanal", "Que alguien supere mi mejor marca semanal"],
+    ["superado_historico", "Que alguien supere mi mejor marca histórica"],
+    ["top1_diario", "Nuevo top 1 diario"],
+    ["top1_semanal", "Nuevo top 1 semanal"],
+    ["top1_historico", "Nuevo top 1 histórico"],
+    ["recordatorio_diario", "Recordatorio para jugar a las 12:00"],
+    ["recordatorio_pole", "Aviso de pole disponible a las 00:00"]
+  ];
+  const PUSH_PREFS_KEY = "pym-bso-push-prefs";
+
+  function pushEsIOS() {
+    return /iP(hone|ad|od)/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+
+  function pushInstalada() {
+    return !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      window.navigator.standalone === true;
+  }
+
+  function pushSoportadoBase() {
+    return !!(configurado && pushVapidPublicKey && window.isSecureContext &&
+      "serviceWorker" in navigator && "PushManager" in window && "Notification" in window);
+  }
+
+  function pushSoportado() {
+    return pushSoportadoBase() && (!pushEsIOS() || pushInstalada());
+  }
+
+  function pushPrefsLocales() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(PUSH_PREFS_KEY) || "{}");
+      const out = {};
+      PUSH_PREFS.forEach(([k]) => { out[k] = !!raw[k]; });
+      return out;
+    } catch (e) {
+      const out = {}; PUSH_PREFS.forEach(([k]) => { out[k] = false; }); return out;
+    }
+  }
+
+  function guardarPushPrefsLocales(prefs) {
+    try { localStorage.setItem(PUSH_PREFS_KEY, JSON.stringify(prefs || {})); } catch (e) {}
+  }
+
+  function base64UrlToUint8Array(base64String) {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = atob(base64);
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; ++i) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  async function pushRegistro() {
+    if (!pushSoportado()) return null;
+    try {
+      return await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function pushSuscripcionActual() {
+    const reg = await pushRegistro();
+    if (!reg) return null;
+    try { return await reg.pushManager.getSubscription(); } catch (e) { return null; }
+  }
+
+  async function pushEstado(sub) {
+    if (!sub) return null;
+    const json = sub.toJSON ? sub.toJSON() : {};
+    if (!json.endpoint) return null;
+    try { return await rpc("push_estado", { p_endpoint: json.endpoint }); } catch (e) { return null; }
+  }
+
+  function sincronizarAliasPush(alias) {
+    if (!pushSoportado() || !alias) return;
+    (async () => {
+      try {
+        const sub = await pushSuscripcionActual();
+        if (!sub) return;
+        const json = sub.toJSON ? sub.toJSON() : {};
+        if (!json.endpoint) return;
+        await rpc("push_actualizar_alias", {
+          p_endpoint: json.endpoint,
+          p_alias: alias
+        });
+      } catch (e) {}
+    })();
+  }
+
+  function aliasParaPush() {
+    const input = document.getElementById("alias");
+    const delFormulario = input ? normalizarAlias(input.value) : "";
+    return normalizarAlias(aliasGuardado() || delFormulario || "");
+  }
+
+  function aliasDispositivo() {
+    const alias = aliasParaPush();
+    if (alias) return alias;
+    // Sin alias todavía: identificador único del dispositivo para no mezclar
+    // avisos personales con los de otros jugadores sin alias.
+    const id = String(playerId() || "").replace(/[^a-z0-9]/gi, "");
+    return ("~" + (id || "dispositivo")).slice(0, 24);
+  }
+
+  async function pushSincronizar(sub, prefs) {
+    if (!configurado || !sub) return { ok: false, mensaje: "No hay suscripción push." };
+    const json = sub.toJSON ? sub.toJSON() : {};
+    const keys = json.keys || {};
+    if (!json.endpoint || !keys.p256dh || !keys.auth) {
+      return { ok: false, mensaje: "La suscripción push no es válida." };
+    }
+    try {
+      await rpc("push_suscribir", {
+        p_player_id: playerId(),
+        p_alias: aliasDispositivo(),
+        p_endpoint: json.endpoint,
+        p_p256dh: keys.p256dh,
+        p_auth: keys.auth,
+        p_prefs: prefs || pushPrefsLocales()
+      });
+      guardarPushPrefsLocales(prefs || pushPrefsLocales());
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, mensaje: e.message };
+    }
+  }
+
+  async function pushActivar(prefs) {
+    if (!pushSoportado()) return { ok: false, mensaje: "Las notificaciones push no están disponibles en este navegador." };
+    const permiso = await Notification.requestPermission();
+    if (permiso !== "granted") return { ok: false, mensaje: "Permiso de notificaciones no concedido." };
+    const reg = await pushRegistro();
+    if (!reg) return { ok: false, mensaje: "No se pudo registrar el service worker." };
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      try {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: base64UrlToUint8Array(pushVapidPublicKey)
+        });
+      } catch (e) {
+        return { ok: false, mensaje: "No se pudo crear la suscripción push: " + e.message };
+      }
+    }
+    const res = await pushSincronizar(sub, prefs);
+    return res.ok ? { ok: true, mensaje: "Notificaciones activadas." } : res;
+  }
+
+  async function pushDesactivar() {
+    const sub = await pushSuscripcionActual();
+    if (sub) {
+      try {
+        const json = sub.toJSON ? sub.toJSON() : {};
+        if (json.endpoint) await rpc("push_desactivar", { p_endpoint: json.endpoint });
+      } catch (e) {}
+      try { await sub.unsubscribe(); } catch (e) {}
+    }
+    return { ok: true };
+  }
+
+  async function pushGuardarPrefs(prefs) {
+    guardarPushPrefsLocales(prefs);
+    const sub = await pushSuscripcionActual();
+    if (!sub) {
+      return { ok: true, mensaje: "Preferencias guardadas. Activa las notificaciones para recibirlas." };
+    }
+    const json = sub.toJSON ? sub.toJSON() : {};
+    if (!json.endpoint) return { ok: false, mensaje: "La suscripción push no es válida." };
+    try {
+      // Si el servidor no tiene la suscripción (por ejemplo, tras rotar el
+      // endpoint), se vuelve a registrar en lugar de perder las preferencias.
+      const estado = await pushEstado(sub);
+      const fila = Array.isArray(estado) ? estado[0] : estado;
+      if (!fila || fila.enabled === false) {
+        return await pushSincronizar(sub, prefs);
+      }
+      await rpc("push_actualizar_prefs", {
+        p_endpoint: json.endpoint,
+        // Sin alias local no se pisa el alias que ya tenga la suscripción.
+        p_alias: aliasParaPush(),
+        p_prefs: prefs
+      });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, mensaje: e.message };
+    }
+  }
+
+  function initPushUI() {
+    const caja = document.getElementById("push-settings");
+    if (!caja) return;
+    const esPanel = caja.classList.contains("panel-filtro");
+    const botonPanel = document.getElementById("toggle-push");
+    const estado = document.getElementById("push-status");
+    const lista = document.getElementById("push-prefs");
+    const btn = document.getElementById("push-enable");
+    if (!pushSoportado()) {
+      if (pushSoportadoBase() && pushEsIOS() && !pushInstalada()) {
+        // En el ranking el panel se abre con su botón; en el juego se muestra.
+        if (!esPanel) caja.hidden = false;
+        if (estado) estado.textContent = "En iPhone/iPad, instala el juego en la pantalla de inicio para activar las notificaciones.";
+        if (lista) lista.innerHTML = "";
+        if (btn) btn.hidden = true;
+        return;
+      }
+      caja.hidden = true;
+      if (botonPanel) botonPanel.hidden = true;
+      return;
+    }
+    if (!esPanel) caja.hidden = false;
+    const prefs = pushPrefsLocales();
+    lista.innerHTML = "";
+    PUSH_PREFS.forEach(([k, label]) => {
+      const wrap = document.createElement("label");
+      wrap.className = "push-pref";
+      const cb = document.createElement("input");
+      cb.type = "checkbox"; cb.value = k; cb.checked = !!prefs[k];
+      cb.addEventListener("change", async () => {
+        prefs[k] = cb.checked;
+        guardarPushPrefsLocales(prefs);
+        estado.textContent = "Guardando preferencias...";
+        const res = await pushGuardarPrefs(prefs);
+        estado.textContent = res.ok ? (res.mensaje || "Preferencias guardadas.") : res.mensaje;
+      });
+      wrap.appendChild(cb);
+      wrap.append(" " + label);
+      lista.appendChild(wrap);
+    });
+
+    const refrescar = async () => {
+      let sub = await pushSuscripcionActual();
+      const permiso = typeof Notification !== "undefined" ? Notification.permission : "default";
+      if (sub) {
+        // Recupera las preferencias del servidor si se borró el almacenamiento local.
+        const respuesta = await pushEstado(sub);
+        const servidor = Array.isArray(respuesta) ? respuesta[0] : respuesta;
+        if (!servidor) {
+          // La suscripción existe en el navegador pero no en el servidor
+          // (por ejemplo, tras rotar el endpoint): se vuelve a registrar.
+          const reparada = await pushSincronizar(sub, prefs);
+          if (!reparada.ok) sub = null;
+        } else if (servidor.enabled === false) {
+          // El servidor la desactivó (por ejemplo, endpoint caducado): se recrea al activar.
+          try { await sub.unsubscribe(); } catch (e) {}
+          sub = null;
+        } else if (servidor && servidor.prefs) {
+          PUSH_PREFS.forEach(([k]) => {
+            if (typeof servidor.prefs[k] === "boolean") prefs[k] = servidor.prefs[k];
+          });
+          guardarPushPrefsLocales(prefs);
+          lista.querySelectorAll("input").forEach(cb => { cb.checked = !!prefs[cb.value]; });
+        }
+      }
+      if (permiso === "denied") {
+        estado.textContent = "Notificaciones bloqueadas en el navegador.";
+        btn.disabled = true; return;
+      }
+      if (sub) {
+        estado.textContent = "Notificaciones activadas en este dispositivo.";
+        btn.textContent = "Desactivar notificaciones";
+        btn.disabled = false;
+        btn.onclick = async () => {
+          btn.disabled = true;
+          await pushDesactivar();
+          estado.textContent = "Notificaciones desactivadas en este dispositivo.";
+          btn.textContent = "Activar notificaciones";
+          btn.disabled = false;
+          btn.onclick = activar;
+        };
+      } else {
+        estado.textContent = "Puedes recibir avisos del ranking y recordatorios.";
+        btn.textContent = "Activar notificaciones";
+        btn.disabled = false;
+        btn.onclick = activar;
+      }
+    };
+
+    const activar = async () => {
+      btn.disabled = true;
+      estado.textContent = "Activando notificaciones...";
+      const actuales = pushPrefsLocales();
+      // Si no hay ninguna pref marcada, activa las de top 1 por defecto.
+      if (!PUSH_PREFS.some(([k]) => actuales[k])) {
+        ["top1_diario", "top1_semanal", "top1_historico"].forEach(k => { actuales[k] = true; });
+        guardarPushPrefsLocales(actuales);
+        lista.querySelectorAll("input").forEach(cb => { cb.checked = !!actuales[cb.value]; });
+      }
+      const res = await pushActivar(actuales);
+      if (res.ok) {
+        await refrescar();
+      } else {
+        estado.textContent = res.mensaje || "No se pudo activar.";
+        btn.disabled = typeof Notification !== "undefined" && Notification.permission === "denied";
+      }
+    };
+
+    btn.onclick = activar;
+    refrescar();
+  }
+
   function initGameForm() {
     const caja = document.getElementById("score-submit");
     if (!caja) return;
@@ -282,6 +591,14 @@
     totalPartidasJugadas: totalPartidasJugadas,
     aliasGuardado: aliasGuardado,
     detalles: detalles,
-    initGameForm: initGameForm
+    initGameForm: initGameForm,
+    pushSoportado: pushSoportado,
+    pushActivar: pushActivar,
+    pushDesactivar: pushDesactivar,
+    pushGuardarPrefs: pushGuardarPrefs,
+    pushSuscripcionActual: pushSuscripcionActual,
+    pushEstado: pushEstado,
+    pushPrefsLocales: pushPrefsLocales,
+    initPushUI: initPushUI
   };
 })();

@@ -12,5 +12,8 @@
  */
 window.PYM_CONFIG = {
   supabaseUrl: "https://tttjmlqpnqoztvhmevwa.supabase.co",
-  supabaseAnonKey: "sb_publishable_AmJKA_oQfDRHxwDI-MDj-Q_em815SXz"
+  supabaseAnonKey: "sb_publishable_AmJKA_oQfDRHxwDI-MDj-Q_em815SXz",
+  // Clave pública VAPID (Web Push). La privada va en secreto de la Edge Function.
+  // Déjalo vacío para desactivar notificaciones sin afectar al juego/ranking.
+  pushVapidPublicKey: "BIme7_pxNzEunnKMX7iuUrhpeDDE5_vg_HkX-HPLAzIioUpAoH4jEBTmNdoKHAAR2VWgsNu7bYN9lTCzPV61ZqQ"
 };

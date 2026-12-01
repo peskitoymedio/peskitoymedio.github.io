@@ -1501,8 +1501,8 @@ def ranking_lastmod() -> str:
 
 
 def check_game_assets() -> None:
-    """Avisa si falta el HTML, la imagen OG o el ranking del juego de BSOs."""
-    for name in ("index.html", "og-image.png", "ranking.html"):
+    """Avisa si falta el HTML, la imagen OG, el ranking o el service worker."""
+    for name in ("index.html", "og-image.png", "ranking.html", "sw.js"):
         path = GAME_BSOS_DIR / name
         if not path.is_file():
             print("AVISO: falta el archivo del juego de BSOs: " + path.relative_to(ROOT).as_posix())

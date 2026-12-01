@@ -37,6 +37,45 @@ create table if not exists public.victorias (
   primary key (periodo, clave)
 );
 
+-- Suscripciones Web Push del juego. Sin políticas RLS: solo funciones
+-- security definer acceden. El endpoint identifica al dispositivo/navegador.
+create table if not exists public.push_suscripciones (
+  id bigint generated always as identity primary key,
+  player_id text not null,
+  alias text not null check (char_length(btrim(alias)) between 1 and 24),
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  prefs jsonb not null default '{}'::jsonb,
+  enabled boolean not null default true,
+  creado_en timestamptz not null default now(),
+  actualizado_en timestamptz not null default now()
+);
+
+create index if not exists push_suscripciones_alias_idx
+  on public.push_suscripciones (lower(btrim(alias))) where enabled;
+create index if not exists push_suscripciones_player_idx
+  on public.push_suscripciones (player_id) where enabled;
+
+-- Cola de eventos push. La detección solo inserta; el envío lo hace una
+-- Edge Function/cron por lotes. dedupe_key evita duplicados y spam.
+create table if not exists public.push_eventos (
+  id bigint generated always as identity primary key,
+  tipo text not null,
+  destino_tipo text not null check (destino_tipo in ('broadcast', 'alias')),
+  destino_alias text,
+  payload jsonb not null default '{}'::jsonb,
+  dedupe_key text not null unique,
+  estado text not null default 'pendiente' check (estado in ('pendiente', 'enviado', 'error', 'ignorado')),
+  intentos integer not null default 0,
+  ultimo_error text,
+  creado_en timestamptz not null default now(),
+  procesado_en timestamptz
+);
+
+create index if not exists push_eventos_pendientes_idx
+  on public.push_eventos (creado_en asc) where estado = 'pendiente';
+
 create index if not exists puntuaciones_creado_en_idx on public.puntuaciones (creado_en desc);
 create index if not exists puntuaciones_jugador_puntos_idx on public.puntuaciones (jugador_id, puntos desc);
 create index if not exists puntuaciones_alias_idx on public.puntuaciones (lower(btrim(alias)));
@@ -103,6 +142,7 @@ declare
   v_alias text;
   v_puntos integer;
   v_desde timestamptz;
+  v_prev_alias text;
 begin
   for v_periodo, v_clave, v_desde in
     select 'diario',
@@ -121,12 +161,37 @@ begin
      limit 1;
 
     if v_alias is not null then
+      select v.alias into v_prev_alias
+        from public.victorias v
+       where v.periodo = v_periodo and v.clave = v_clave;
+
       insert into public.victorias (periodo, clave, alias, puntos)
       values (v_periodo, v_clave, v_alias, v_puntos)
       on conflict (periodo, clave) do update
         set alias = excluded.alias,
             puntos = excluded.puntos,
             actualizado_en = now();
+
+      -- Top 1 diario/semanal: solo cuando cambia el alias líder.
+      if v_prev_alias is distinct from btrim(v_alias) then
+        begin
+          perform public.push_encolar_evento(
+            case when v_periodo = 'diario' then 'top1_diario' else 'top1_semanal' end,
+            'broadcast',
+            null,
+            jsonb_build_object(
+              'periodo', v_periodo,
+              'clave', v_clave,
+              'alias', btrim(v_alias),
+              'puntos', v_puntos,
+              'alias_anterior', v_prev_alias
+            ),
+            'top1:' || v_periodo || ':' || v_clave || ':' || lower(btrim(v_alias))
+          );
+        exception when others then
+          raise warning 'push top1 %: %', v_periodo, sqlerrm;
+        end;
+      end if;
     end if;
   end loop;
 end;
@@ -379,6 +444,14 @@ begin
   from jsonb_array_elements(p_detalles) with ordinality as t(elem, orden);
 
   perform public.actualizar_lideres();
+
+  -- Detección de notificaciones: best-effort. Nunca debe impedir guardar puntos.
+  begin
+    perform public.push_detectar_eventos_puntuacion(v_puntuacion_id);
+  exception when others then
+    raise warning 'push_detectar_eventos_puntuacion: %', sqlerrm;
+  end;
+
   return v_puntuacion_id;
 end;
 $$;
@@ -1015,6 +1088,507 @@ $$;
 
 -- Historial: una pole por día, la más reciente primero. `verificada` es
 -- informativa; las poles dudosas solo pueden afectar al backfill del 24/11.
+
+-- ============================================================
+-- Notificaciones push (aditivo, retrocompatible)
+-- ============================================================
+
+create or replace function public.push_normalizar_alias(p_alias text)
+returns text
+language sql
+immutable
+as $$
+  select left(btrim(coalesce(p_alias, '')), 24);
+$$;
+
+create or replace function public.push_prefs_default()
+returns jsonb
+language sql
+immutable
+as $$
+  select jsonb_build_object(
+    'superado_diario', false,
+    'superado_semanal', false,
+    'superado_historico', false,
+    'top1_diario', false,
+    'top1_semanal', false,
+    'top1_historico', false,
+    'recordatorio_diario', false,
+    'recordatorio_pole', false
+  );
+$$;
+
+create or replace function public.push_prefs_sanear(p_prefs jsonb)
+returns jsonb
+language sql
+immutable
+as $$
+  select jsonb_object_agg(t.k, coalesce(p_prefs->>t.k = 'true', false))
+  from jsonb_object_keys(public.push_prefs_default()) as t(k);
+$$;
+
+create or replace function public.push_suscribir(
+  p_player_id text,
+  p_alias text,
+  p_endpoint text,
+  p_p256dh text,
+  p_auth text,
+  p_prefs jsonb default '{}'::jsonb
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_alias text := public.push_normalizar_alias(p_alias);
+  v_prefs jsonb;
+begin
+  if p_player_id is null or btrim(p_player_id) = '' then
+    raise exception 'Falta player_id';
+  end if;
+  if char_length(btrim(p_player_id)) > 128 then
+    raise exception 'player_id demasiado largo';
+  end if;
+  if char_length(v_alias) = 0 then
+    -- Dispositivo sin alias todavía: se usa un valor único para no compartir
+    -- avisos personales con otros jugadores. Se sustituye al guardar puntos.
+    v_alias := '~' || left(md5(btrim(p_player_id)), 20);
+  end if;
+  if p_endpoint is null or btrim(p_endpoint) = '' then
+    raise exception 'Falta endpoint';
+  end if;
+  if char_length(btrim(p_endpoint)) > 2048 then
+    raise exception 'Endpoint demasiado largo';
+  end if;
+  -- Solo servicios push conocidos: evita usar el dispatcher como proxy a hosts arbitrarios.
+  if p_endpoint !~* '^https://(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|([a-z0-9-]+\.)*(notify\.windows\.com|push\.apple\.com|push\.services\.mozilla\.com))(:[0-9]+)?/' then
+    raise exception 'Endpoint push no permitido';
+  end if;
+  if p_p256dh is null or btrim(p_p256dh) = '' or p_auth is null or btrim(p_auth) = '' then
+    raise exception 'Faltan claves de suscripción';
+  end if;
+  if char_length(btrim(p_p256dh)) > 512 or char_length(btrim(p_auth)) > 512 then
+    raise exception 'Claves de suscripción demasiado largas';
+  end if;
+
+  v_prefs := public.push_prefs_sanear(p_prefs);
+
+  insert into public.push_suscripciones (
+    player_id, alias, endpoint, p256dh, auth, prefs, enabled, actualizado_en
+  ) values (
+    btrim(p_player_id), v_alias, btrim(p_endpoint), btrim(p_p256dh), btrim(p_auth), v_prefs, true, now()
+  )
+  on conflict (endpoint) do update
+    set player_id = excluded.player_id,
+        alias = excluded.alias,
+        p256dh = excluded.p256dh,
+        auth = excluded.auth,
+        prefs = excluded.prefs,
+        enabled = true,
+        actualizado_en = now();
+end;
+$$;
+
+create or replace function public.push_actualizar_prefs(
+  p_endpoint text,
+  p_alias text,
+  p_prefs jsonb
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_alias text := public.push_normalizar_alias(p_alias);
+  v_prefs jsonb := public.push_prefs_sanear(p_prefs);
+begin
+  if p_endpoint is null or btrim(p_endpoint) = '' then
+    raise exception 'Falta endpoint';
+  end if;
+  update public.push_suscripciones
+     set prefs = v_prefs,
+         alias = case when char_length(v_alias) between 1 and 24 then v_alias else alias end,
+         enabled = true,
+         actualizado_en = now()
+   where endpoint = btrim(p_endpoint);
+end;
+$$;
+
+-- Sincroniza solo el alias de una suscripción ya existente. Se usa al guardar
+-- una puntuación para no pisar las preferencias del servidor con las locales.
+create or replace function public.push_actualizar_alias(
+  p_endpoint text,
+  p_alias text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_alias text := public.push_normalizar_alias(p_alias);
+begin
+  if p_endpoint is null or btrim(p_endpoint) = '' then return; end if;
+  if char_length(v_alias) not between 1 and 24 then return; end if;
+  update public.push_suscripciones
+     set alias = v_alias,
+         actualizado_en = now()
+   where endpoint = btrim(p_endpoint);
+end;
+$$;
+
+create or replace function public.push_desactivar(p_endpoint text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_endpoint is null or btrim(p_endpoint) = '' then return; end if;
+  update public.push_suscripciones
+     set enabled = false, actualizado_en = now()
+   where endpoint = btrim(p_endpoint);
+end;
+$$;
+
+create or replace function public.push_estado(p_endpoint text)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case when s.endpoint is null then null
+              else jsonb_build_object('enabled', s.enabled, 'prefs', s.prefs, 'alias', s.alias)
+         end
+  from (select 1) x
+  left join public.push_suscripciones s on s.endpoint = btrim(coalesce(p_endpoint, ''));
+$$;
+
+create or replace function public.push_encolar_evento(
+  p_tipo text,
+  p_destino_tipo text,
+  p_destino_alias text,
+  p_payload jsonb,
+  p_dedupe_key text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_dedupe_key is null or btrim(p_dedupe_key) = '' then return; end if;
+  insert into public.push_eventos (tipo, destino_tipo, destino_alias, payload, dedupe_key)
+  values (
+    p_tipo,
+    p_destino_tipo,
+    case when p_destino_tipo = 'alias' then public.push_normalizar_alias(p_destino_alias) else null end,
+    coalesce(p_payload, '{}'::jsonb),
+    p_dedupe_key
+  )
+  on conflict (dedupe_key) do nothing;
+end;
+$$;
+
+create or replace function public.push_detectar_eventos_puntuacion(p_puntuacion_id bigint)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_p record;
+  v_alias text;
+  v_alias_key text;
+  v_dia date;
+  v_semana text;
+  v_campeon record;
+  v_prev_hist integer;
+  v_prev_semana integer;
+begin
+  select p.id, p.alias, p.puntos, p.aciertos, p.creado_en
+    into v_p
+    from public.puntuaciones p
+   where p.id = p_puntuacion_id;
+  if not found then return; end if;
+
+  v_alias := public.push_normalizar_alias(v_p.alias);
+  v_alias_key := lower(v_alias);
+  v_dia := timezone('Europe/Madrid', v_p.creado_en)::date;
+  v_semana := to_char(timezone('Europe/Madrid', v_p.creado_en), 'IYYY-"W"IW');
+  -- Mejor marca previa del que anota, sin contar esta puntuación: solo se
+  -- avisa cuando la partida mejora de verdad su marca (evita repetir avisos
+  -- al reenviar una puntuación igual a la mejor anterior).
+  select max(p.puntos) into v_prev_hist
+    from public.puntuaciones p
+   where lower(btrim(p.alias)) = v_alias_key
+     and p.id <> v_p.id;
+  select max(p.puntos) into v_prev_semana
+    from public.puntuaciones p
+   where lower(btrim(p.alias)) = v_alias_key
+     and p.id <> v_p.id
+     and to_char(timezone('Europe/Madrid', p.creado_en), 'IYYY-"W"IW') = v_semana;
+  -- Top 1 histórico: si esta puntuación es la mejor global actual y antes no lo era este alias.
+  select lower(btrim(p.alias)) as alias_key, p.alias, p.puntos
+    into v_campeon
+    from public.puntuaciones p
+   where p.id <> v_p.id
+   order by p.puntos desc, p.creado_en asc
+   limit 1;
+
+  if not found then
+    perform public.push_encolar_evento(
+      'top1_historico',
+      'broadcast',
+      null,
+      jsonb_build_object('alias', v_alias, 'puntos', v_p.puntos, 'partida_id', v_p.id),
+      'top1:historico:' || v_p.id::text
+    );
+  elsif v_p.puntos > v_campeon.puntos
+        and v_campeon.alias_key is distinct from v_alias_key then
+    perform public.push_encolar_evento(
+      'top1_historico',
+      'broadcast',
+      null,
+      jsonb_build_object('alias', v_alias, 'puntos', v_p.puntos, 'partida_id', v_p.id),
+      'top1:historico:' || v_p.id::text
+    );
+  end if;
+
+  -- Superado en histórico: solo cuando la puntuación es la mejor histórica de
+  -- quien anota. Se avisa una vez por cada mejor marca histórica del suscriptor.
+  if v_prev_hist is null or v_p.puntos > v_prev_hist then
+    insert into public.push_eventos (tipo, destino_tipo, destino_alias, payload, dedupe_key)
+    select 'superado_historico', 'alias', s.alias,
+           jsonb_build_object('alias_superado', s.alias, 'por_alias', v_alias, 'puntos', v_p.puntos, 'periodo', 'historico'),
+           'superado:historico:' || lower(btrim(s.alias)) || ':' || m.puntos::text
+    from public.push_suscripciones s
+    cross join lateral (
+      select max(p.puntos) as puntos
+      from public.puntuaciones p
+      where lower(btrim(p.alias)) = lower(btrim(s.alias))
+    ) m
+    where s.enabled and coalesce(s.prefs->>'superado_historico', 'false') = 'true'
+      and lower(btrim(s.alias)) <> v_alias_key
+      and m.puntos is not null and m.puntos < v_p.puntos
+    on conflict (dedupe_key) do nothing;
+  end if;
+
+  -- Superado en diario: mejor marca de hoy del suscriptor queda por debajo.
+  insert into public.push_eventos (tipo, destino_tipo, destino_alias, payload, dedupe_key)
+  select 'superado_diario', 'alias', s.alias,
+         jsonb_build_object('alias_superado', s.alias, 'por_alias', v_alias, 'puntos', v_p.puntos, 'fecha', v_dia::text),
+         'superado:diario:' || lower(btrim(s.alias)) || ':' || v_dia::text
+  from public.push_suscripciones s
+  where s.enabled and coalesce(s.prefs->>'superado_diario', 'false') = 'true'
+    and lower(btrim(s.alias)) <> v_alias_key
+    and exists (
+      select 1
+      from (
+        select max(p.puntos) as puntos
+        from public.puntuaciones p
+        where lower(btrim(p.alias)) = lower(btrim(s.alias))
+          and timezone('Europe/Madrid', p.creado_en)::date = v_dia
+      ) m
+      where m.puntos is not null and m.puntos < v_p.puntos
+    )
+    and not exists (
+      select 1 from public.push_eventos e
+      where e.dedupe_key = 'superado:diario:' || lower(btrim(s.alias)) || ':' || v_dia::text
+    )
+  on conflict (dedupe_key) do nothing;
+
+  -- Superado en semanal: solo cuando la puntuación es la mejor de la semana
+  -- de quien anota (la marca que manda en el ranking semanal).
+  if v_prev_semana is null or v_p.puntos > v_prev_semana then
+    insert into public.push_eventos (tipo, destino_tipo, destino_alias, payload, dedupe_key)
+    select 'superado_semanal', 'alias', s.alias,
+           jsonb_build_object('alias_superado', s.alias, 'por_alias', v_alias, 'puntos', v_p.puntos, 'semana', v_semana),
+           'superado:semanal:' || lower(btrim(s.alias)) || ':' || v_semana
+    from public.push_suscripciones s
+    where s.enabled and coalesce(s.prefs->>'superado_semanal', 'false') = 'true'
+      and lower(btrim(s.alias)) <> v_alias_key
+      and exists (
+        select 1
+        from (
+          select max(p.puntos) as puntos
+          from public.puntuaciones p
+          where lower(btrim(p.alias)) = lower(btrim(s.alias))
+            and to_char(timezone('Europe/Madrid', p.creado_en), 'IYYY-"W"IW') = v_semana
+        ) m
+        where m.puntos is not null and m.puntos < v_p.puntos
+      )
+      and not exists (
+        select 1 from public.push_eventos e
+        where e.dedupe_key = 'superado:semanal:' || lower(btrim(s.alias)) || ':' || v_semana
+      )
+    on conflict (dedupe_key) do nothing;
+  end if;
+end;
+$$;
+
+create or replace function public.push_programar_recordatorios(p_forzar boolean default false)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_dia date := timezone('Europe/Madrid', now())::date;
+  v_hora integer := extract(hour from timezone('Europe/Madrid', now()))::integer;
+  v_pole boolean;
+begin
+  -- Pensada para cron horario: solo actúa a las 12:00 y a las 00:00 de Madrid.
+  -- El dedupe por día evita repetir aunque el cron se ejecute varias veces.
+  if p_forzar or v_hora in (12, 13) then
+    insert into public.push_eventos (tipo, destino_tipo, destino_alias, payload, dedupe_key)
+    select 'recordatorio_diario', 'alias', s.alias,
+           jsonb_build_object('fecha', v_dia::text),
+           'recordatorio:diario:' || lower(btrim(s.alias)) || ':' || v_dia::text
+    from public.push_suscripciones s
+    where s.enabled and coalesce(s.prefs->>'recordatorio_diario', 'false') = 'true'
+      and not exists (
+        select 1 from public.partidas p
+        where lower(btrim(p.alias)) = lower(btrim(s.alias))
+          and timezone('Europe/Madrid', p.creado_en)::date = v_dia
+      )
+    on conflict (dedupe_key) do nothing;
+  end if;
+
+  if p_forzar or v_hora in (0, 1) then
+    select exists (
+      select 1 from public.poles_diarias() d
+      where d.fecha = v_dia and d.verificada
+    ) into v_pole;
+
+    if not v_pole then
+      insert into public.push_eventos (tipo, destino_tipo, destino_alias, payload, dedupe_key)
+      select 'recordatorio_pole', 'alias', s.alias,
+             jsonb_build_object('fecha', v_dia::text),
+             'recordatorio:pole:' || lower(btrim(s.alias)) || ':' || v_dia::text
+      from public.push_suscripciones s
+      where s.enabled and coalesce(s.prefs->>'recordatorio_pole', 'false') = 'true'
+      on conflict (dedupe_key) do nothing;
+    end if;
+  end if;
+end;
+$$;
+
+
+-- RPC de servicio para el dispatcher: marca el evento como enviado/error.
+-- No se concede a anon; la Edge Function usa service_role.
+create or replace function public.push_registrar_resultado(
+  p_id bigint,
+  p_estado text,
+  p_error text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.push_eventos
+     set estado = case when p_estado in ('enviado','error','ignorado') then p_estado else 'error' end,
+         procesado_en = now(),
+         intentos = intentos + 1,
+         ultimo_error = left(p_error, 500)
+   where id = p_id;
+end;
+$$;
+
+create or replace function public.push_eventos_pendientes(p_limit integer default 100)
+returns table (
+  id bigint,
+  tipo text,
+  destino_tipo text,
+  destino_alias text,
+  payload jsonb,
+  creado_en timestamptz
+)
+language sql
+security definer
+set search_path = public
+as $$
+  select e.id, e.tipo, e.destino_tipo, e.destino_alias, e.payload, e.creado_en
+  from public.push_eventos e
+  where e.estado = 'pendiente'
+  order by e.creado_en asc
+  limit greatest(1, least(coalesce(p_limit, 100), 500));
+$$;
+
+create or replace function public.push_marcar_eventos(p_ids bigint[], p_estado text, p_error text default null)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_ids is null or array_length(p_ids, 1) is null then return; end if;
+  if p_estado = 'pendiente' then
+    -- Reintento best-effort: no eternizar eventos que nunca se pueden enviar.
+    update public.push_eventos
+       set estado = case when intentos + 1 >= 5 then 'error' else 'pendiente' end,
+           intentos = intentos + 1,
+           ultimo_error = left(p_error, 500)
+     where id = any(p_ids) and estado = 'pendiente';
+  else
+    update public.push_eventos
+       set estado = case when p_estado in ('enviado','error','ignorado') then p_estado else 'error' end,
+           procesado_en = now(),
+           intentos = intentos + 1,
+           ultimo_error = left(p_error, 500)
+     where id = any(p_ids);
+  end if;
+end;
+$$;
+
+create or replace function public.push_suscripciones_activas(p_tipo text, p_alias text default null)
+returns table (
+  endpoint text,
+  p256dh text,
+  auth text,
+  alias text,
+  player_id text,
+  prefs jsonb
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select s.endpoint, s.p256dh, s.auth, s.alias, s.player_id, s.prefs
+  from public.push_suscripciones s
+  where s.enabled
+    and coalesce(s.prefs->>p_tipo, 'false') = 'true'
+    and (p_alias is null or lower(btrim(s.alias)) = lower(btrim(p_alias)));
+$$;
+
+create or replace function public.push_limpiar_eventos(p_dias integer default 30)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_dias integer := greatest(1, least(coalesce(p_dias, 30), 365));
+begin
+  -- Los pendientes demasiado antiguos se descartan; los procesados se borran.
+  update public.push_eventos
+     set estado = 'ignorado',
+         procesado_en = now(),
+         ultimo_error = coalesce(ultimo_error, 'Caducado sin dispatcher')
+   where estado = 'pendiente'
+     and creado_en < now() - (v_dias || ' days')::interval;
+
+  delete from public.push_eventos
+   where estado <> 'pendiente'
+     and creado_en < now() - (v_dias || ' days')::interval;
+end;
+$$;
 create or replace function public.poles_registradas()
 returns table (
   fecha date,
@@ -1124,6 +1698,22 @@ revoke all on function public.total_partidas() from public;
 revoke all on function public.total_partidas_jugadas() from public;
 revoke all on function public.registrar_partida_terminada(text) from public;
 revoke all on function public.detalles_partida(bigint) from public;
+revoke all on function public.push_normalizar_alias(text) from public;
+revoke all on function public.push_prefs_default() from public;
+revoke all on function public.push_prefs_sanear(jsonb) from public;
+revoke all on function public.push_suscribir(text, text, text, text, text, jsonb) from public;
+revoke all on function public.push_actualizar_prefs(text, text, jsonb) from public;
+revoke all on function public.push_actualizar_alias(text, text) from public;
+revoke all on function public.push_desactivar(text) from public;
+revoke all on function public.push_estado(text) from public;
+revoke all on function public.push_encolar_evento(text, text, text, jsonb, text) from public;
+revoke all on function public.push_detectar_eventos_puntuacion(bigint) from public;
+revoke all on function public.push_programar_recordatorios(boolean) from public;
+revoke all on function public.push_eventos_pendientes(integer) from public;
+revoke all on function public.push_marcar_eventos(bigint[], text, text) from public;
+revoke all on function public.push_suscripciones_activas(text, text) from public;
+revoke all on function public.push_registrar_resultado(bigint, text, text) from public;
+revoke all on function public.push_limpiar_eventos(integer) from public;
 
 grant execute on function public.emitir_token() to anon, authenticated;
 grant execute on function public.registrar_puntuacion(text, text, integer, integer, text, jsonb) to anon, authenticated;
@@ -1139,3 +1729,28 @@ grant execute on function public.total_partidas() to anon, authenticated;
 grant execute on function public.total_partidas_jugadas() to anon, authenticated;
 grant execute on function public.registrar_partida_terminada(text) to anon, authenticated;
 grant execute on function public.detalles_partida(bigint) to anon, authenticated;
+-- Push: solo las RPCs de cliente. Las de dispatch/detección quedan sin grant
+-- (las usa service_role/Edge Function o funciones definer internas).
+grant execute on function public.push_suscribir(text, text, text, text, text, jsonb) to anon, authenticated;
+grant execute on function public.push_actualizar_prefs(text, text, jsonb) to anon, authenticated;
+grant execute on function public.push_actualizar_alias(text, text) to anon, authenticated;
+grant execute on function public.push_desactivar(text) to anon, authenticated;
+grant execute on function public.push_estado(text) to anon, authenticated;
+
+alter table public.push_suscripciones enable row level security;
+alter table public.push_eventos enable row level security;
+
+-- La Edge Function usa service_role para leer la cola y las suscripciones.
+-- El bloque es condicional para que el script siga siendo ejecutable fuera de Supabase.
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    execute 'grant execute on function public.push_eventos_pendientes(integer) to service_role';
+    execute 'grant execute on function public.push_marcar_eventos(bigint[], text, text) to service_role';
+    execute 'grant execute on function public.push_registrar_resultado(bigint, text, text) to service_role';
+    execute 'grant execute on function public.push_suscripciones_activas(text, text) to service_role';
+    execute 'grant execute on function public.push_programar_recordatorios(boolean) to service_role';
+    execute 'grant execute on function public.push_desactivar(text) to service_role';
+    execute 'grant execute on function public.push_limpiar_eventos(integer) to service_role';
+  end if;
+end $$;

@@ -168,6 +168,16 @@
     tbody tr.clasificable:hover .ver-detalle,
     tbody tr.is-selected .ver-detalle { background: var(--yellow); }
     .ranking-pista { display: none; }
+
+    .push-settings { flex-direction: column; align-items: stretch; gap: 10px; }
+    .push-settings[hidden] { display: none; }
+    .push-settings-title { margin: 0; font-weight: 800; }
+    .push-status { margin: 0; font-weight: 600; }
+    .push-prefs { display: grid; gap: 8px; }
+    .push-pref { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; }
+    .push-pref input { margin-top: 3px; }
+    .push-note { font-size: .86rem; color: #555; }
+
     .nota-poles {
       margin: 0 0 14px; padding: 10px 12px; font-weight: 700;
       color: var(--ink); background: rgba(31,122,201,.12);
@@ -375,6 +385,9 @@
           <button type="button" class="btn-filtro" id="toggle-buscar" aria-expanded="false" aria-controls="panel-buscar">
             <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Buscar alias <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
           </button>
+          <button type="button" class="btn-filtro" id="toggle-push" aria-expanded="false" aria-controls="push-settings">
+            <i class="fa-solid fa-bell" aria-hidden="true"></i> Notificaciones <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="fecha-elegir panel-filtro" id="fecha-elegir" hidden>
@@ -390,6 +403,14 @@
         </form>
         <p id="buscar-estado" class="buscar-estado" role="status" aria-live="polite" hidden></p>
         <div id="buscar-resultado" class="buscar-resultado" hidden></div>
+
+        <div id="push-settings" class="panel-filtro push-settings" hidden>
+          <p class="push-settings-title"><i class="fa-solid fa-bell" aria-hidden="true"></i> Notificaciones del juego</p>
+          <p id="push-status" class="push-status" role="status" aria-live="polite"></p>
+          <div id="push-prefs" class="push-prefs"></div>
+          <button type="button" class="btn-filtro" id="push-enable">Activar notificaciones</button>
+          <small class="push-note">Opcional y por dispositivo. En iPhone/iPad, instala la web en pantalla de inicio para usar push.</small>
+        </div>
 
         <p id="nota-poles" class="nota-poles" hidden>
           <i class="fa-solid fa-bolt" aria-hidden="true"></i>
@@ -2149,11 +2170,22 @@
       $("toggle-buscar").addEventListener("click", () => {
         const abrir = $("panel-buscar").hidden;
         alternarFiltro("toggle-buscar", "panel-buscar", abrir);
-        if (abrir && fechasAbiertas) {
-          fechasAbiertas = false;
-          alternarFiltro("toggle-fechas", "fecha-elegir", false);
+        if (abrir) {
+          alternarFiltro("toggle-push", "push-settings", false);
+          if (fechasAbiertas) {
+            fechasAbiertas = false;
+            alternarFiltro("toggle-fechas", "fecha-elegir", false);
+          }
         }
       });
+
+      if ($("toggle-push")) {
+        $("toggle-push").addEventListener("click", () => {
+          alternarFiltro("toggle-push", "push-settings", $("push-settings").hidden);
+          alternarFiltro("toggle-buscar", "panel-buscar", false);
+        });
+        if (ranking && ranking.initPushUI) ranking.initPushUI();
+      }
 
       $("periodo-fecha").addEventListener("change", e => {
         fecha = e.target.value;

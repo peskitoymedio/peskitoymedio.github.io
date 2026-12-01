@@ -219,6 +219,20 @@
     }
     .ranking-animo[hidden] { display: none; }
 
+    .push-settings {
+      margin-top: 14px;
+      padding: 14px;
+      border: 2px solid rgba(11,27,45,.18);
+      border-radius: 14px;
+      background: rgba(255,246,233,.55);
+    }
+    .push-settings[hidden] { display: none; }
+    .push-settings-title { margin: 0 0 6px; font-weight: 800; }
+    .push-status { margin: 0 0 10px; font-weight: 600; }
+    .push-prefs { display: grid; gap: 8px; margin: 10px 0 12px; }
+    .push-pref { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; line-height: 1.35; }
+    .push-pref input { margin-top: 3px; }
+
     .btn-game.stories { background: #E4405F; }
     .btn-game.stories:hover { background: #C13584; }
     .card-preview { margin-top: 20px; }
@@ -763,6 +777,14 @@
           </div>
           <p class="msg" id="save-msg" role="status" aria-live="polite"></p>
           <small>El alias se recuerda en este equipo; si juega otra persona, cámbialo. Solo se guarda si mejora tu marca de hoy. Tu mejor puntuación entra en los rankings diario, semanal e histórico. Al enviar, tu alias y tu puntuación se publican en el ranking.</small>
+
+          <div id="push-settings" class="push-settings" hidden>
+            <p class="push-settings-title"><i class="fa-solid fa-bell" aria-hidden="true"></i> Notificaciones</p>
+            <p id="push-status" class="push-status" role="status" aria-live="polite"></p>
+            <div id="push-prefs" class="push-prefs"></div>
+            <button type="button" class="btn-game alt" id="push-enable">Activar notificaciones</button>
+            <small>Opcional. Las notificaciones se envían a este dispositivo. En iPhone/iPad, instálalo en pantalla de inicio para usar push.</small>
+          </div>
         </div>
 
         <p id="ranking-felicitacion" class="ranking-felicitacion" role="status" aria-live="polite" tabindex="0" hidden></p>
@@ -1181,6 +1203,7 @@
       prepararBlobs();
       updateShareLinks(hits);
       if (window.PYMRanking) window.PYMRanking.initGameForm();
+      if (window.PYMRanking && window.PYMRanking.initPushUI) window.PYMRanking.initPushUI();
       actualizarAnimo();
     }
 
