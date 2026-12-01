@@ -1377,14 +1377,26 @@ begin
     on conflict (dedupe_key) do nothing;
   end if;
 
-  -- Superado en diario: mejor marca de hoy del suscriptor queda por debajo.
+  -- Superado en diario: hasta 5 avisos por alias y día. Cada aviso corresponde
+  -- a una nueva marca de otro jugador que deja atrás la mejor marca de hoy.
+  -- El sufijo con slot mantiene única la clave y el límite; el prefijo sin el
+  -- sufijo también cuenta el evento del formato anterior para no superar 5.
   insert into public.push_eventos (tipo, destino_tipo, destino_alias, payload, dedupe_key)
   select 'superado_diario', 'alias', s.alias,
          jsonb_build_object('alias_superado', s.alias, 'por_alias', v_alias, 'puntos', v_p.puntos, 'fecha', v_dia::text),
-         'superado:diario:' || lower(btrim(s.alias)) || ':' || v_dia::text
+         'superado:diario:' || lower(btrim(s.alias)) || ':' || v_dia::text || ':' || c.slot::text
   from public.push_suscripciones s
+  cross join lateral (
+    select count(*) + 1 as slot
+    from public.push_eventos e
+    where starts_with(
+      e.dedupe_key,
+      'superado:diario:' || lower(btrim(s.alias)) || ':' || v_dia::text
+    )
+  ) c
   where s.enabled and coalesce(s.prefs->>'superado_diario', 'false') = 'true'
     and lower(btrim(s.alias)) <> v_alias_key
+    and c.slot <= 5
     and exists (
       select 1
       from (
@@ -1394,10 +1406,6 @@ begin
           and timezone('Europe/Madrid', p.creado_en)::date = v_dia
       ) m
       where m.puntos is not null and m.puntos < v_p.puntos
-    )
-    and not exists (
-      select 1 from public.push_eventos e
-      where e.dedupe_key = 'superado:diario:' || lower(btrim(s.alias)) || ':' || v_dia::text
     )
   on conflict (dedupe_key) do nothing;
 
