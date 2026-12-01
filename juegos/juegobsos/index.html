@@ -219,15 +219,34 @@
     }
     .ranking-animo[hidden] { display: none; }
 
-    .push-settings {
+    details.push-settings {
       margin-top: 14px;
-      padding: 14px;
       border: 2px solid rgba(11,27,45,.18);
       border-radius: 14px;
       background: rgba(255,246,233,.55);
+      overflow: hidden;
     }
-    .push-settings[hidden] { display: none; }
-    .push-settings-title { margin: 0 0 6px; font-weight: 800; }
+    details.push-settings[hidden] { display: none; }
+    details.push-settings > summary {
+      cursor: pointer;
+      padding: 12px 14px;
+      font-weight: 800;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    details.push-settings > summary::-webkit-details-marker { display: none; }
+    details.push-settings > summary::after {
+      content: "\25BC";
+      font-size: .8rem;
+      color: var(--teal-dark);
+      transition: transform .2s ease;
+    }
+    details.push-settings[open] > summary::after { transform: rotate(180deg); }
+    details.push-settings > summary:hover { background: rgba(61,185,192,.08); }
+    .push-settings-body { padding: 0 14px 14px; }
     .push-status { margin: 0 0 10px; font-weight: 600; }
     .push-prefs { display: grid; gap: 8px; margin: 10px 0 12px; }
     .push-pref { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; line-height: 1.35; }
@@ -778,13 +797,15 @@
           <p class="msg" id="save-msg" role="status" aria-live="polite"></p>
           <small>El alias se recuerda en este equipo; si juega otra persona, cámbialo. Solo se guarda si mejora tu marca de hoy. Tu mejor puntuación entra en los rankings diario, semanal e histórico. Al enviar, tu alias y tu puntuación se publican en el ranking.</small>
 
-          <div id="push-settings" class="push-settings" hidden>
-            <p class="push-settings-title"><i class="fa-solid fa-bell" aria-hidden="true"></i> Notificaciones</p>
-            <p id="push-status" class="push-status" role="status" aria-live="polite"></p>
-            <div id="push-prefs" class="push-prefs"></div>
-            <button type="button" class="btn-game alt" id="push-enable">Activar notificaciones</button>
-            <small>Opcional. Las notificaciones se envían a este dispositivo. En iPhone/iPad, instálalo en pantalla de inicio para usar push.</small>
-          </div>
+          <details id="push-settings" class="push-settings" hidden>
+            <summary><i class="fa-solid fa-bell" aria-hidden="true"></i> ¡Mantente al día! Activa tus notificaciones</summary>
+            <div class="push-settings-body">
+              <p id="push-status" class="push-status" role="status" aria-live="polite"></p>
+              <div id="push-prefs" class="push-prefs"></div>
+              <button type="button" class="btn-game alt" id="push-enable">Activar notificaciones</button>
+              <small>Opcional. Las notificaciones se envían a este dispositivo. En iPhone/iPad, instálalo en pantalla de inicio para usar push.</small>
+            </div>
+          </details>
         </div>
 
         <p id="ranking-felicitacion" class="ranking-felicitacion" role="status" aria-live="polite" tabindex="0" hidden></p>
@@ -1196,6 +1217,7 @@
         ul.innerHTML+=`<li><span>${x.round}.</span> <strong style="flex:1">${x.title}</strong> ${x.ok?'<span style="color:var(--green)">✓ +'+x.pts+'</span>':'<span style="color:var(--red)">✗ ('+x.chosen+')</span>'}</li>`;
       });
       $('resumen-partida').open=false;
+      $('push-settings').open=false;
       $('resumen-toggle').textContent=`Ver tus 10 respuestas (${hits}/10 aciertos)`;
       $('story-estado').hidden=true; $('story-estado').textContent="";
       drawCard(hits);
