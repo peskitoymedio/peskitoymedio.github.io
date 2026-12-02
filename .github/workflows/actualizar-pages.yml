@@ -27,6 +27,12 @@ jobs:
     steps:
       - name: Descargar repositorio
         uses: actions/checkout@v5
+        with:
+          # Historial completo: actualizar.py calcula el <lastmod> del sitemap con
+          # `git log -1 -- <archivo>`. Con el clon superficial por defecto solo hay
+          # un commit (tratado como raíz), así que devolvía el mismo para todos los
+          # archivos y reescribía los 77 lastmod en cada ejecución programada.
+          fetch-depth: 0
 
       - name: Mantener activa la base de datos de Supabase
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
