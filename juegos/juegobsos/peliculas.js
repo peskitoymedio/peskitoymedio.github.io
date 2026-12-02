@@ -176,7 +176,7 @@ window.PELICULAS_BSO = [
   },
   {
     "titulo": "El gigante de hierro",
-    "consulta": "The Iron Giant Main Theme Michael Kamen"
+    "consulta": "The eye of the storm The Iron Giant (Original Score)"
   },
   {
     "titulo": "Ghost in the Shell",
