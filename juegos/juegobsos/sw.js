@@ -24,17 +24,27 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || "./ranking.html";
+  const rawUrl = (event.notification.data && event.notification.data.url) || "./ranking.html";
+  const targetUrl = new URL(rawUrl, self.registration.scope).href;
   event.waitUntil((async () => {
     const all = await clients.matchAll({ type: "window", includeUncontrolled: true });
+    // 1) Ya hay una ventana en la URL destino: solo enfocarla.
     for (const client of all) {
-      if ("focus" in client) {
+      if (client.url === targetUrl && "focus" in client) return client.focus();
+    }
+    // 2) Hay ventana del juego pero en otra página: navegarla si el navegador lo permite.
+    for (const client of all) {
+      if (!("focus" in client)) continue;
+      if ("navigate" in client) {
         try {
-          if ("navigate" in client) await client.navigate(new URL(url, self.registration.scope).href);
+          await client.navigate(targetUrl);
+          return client.focus();
         } catch (e) {}
-        return client.focus();
       }
     }
-    if (clients.openWindow) return clients.openWindow(new URL(url, self.registration.scope).href);
+    // 3) Fallback: abrir ventana nueva. Cubre navegadores sin client.navigate()
+    // y casos donde enfocar una ventana existente no lleva al ranking.
+    if (clients.openWindow) return clients.openWindow(targetUrl);
+    if (all.length && "focus" in all[0]) return all[0].focus();
   })());
 });
