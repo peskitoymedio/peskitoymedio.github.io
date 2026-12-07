@@ -24,7 +24,7 @@ Es una web estática: no hay servidor, base de datos ni proceso de compilación.
 - Vídeo de presentación incrustado desde YouTube.
 - Sección de reconocimientos con los premios de la Asociación Podcast y los rankings de Goodpods.
 - Contadores de episodios y de cada categoría calculados en tiempo real.
-- **Juego de Bandas Sonoras** (`juegos/juegobsos/`): minijuego online para adivinar películas a partir de fragmentos de sus bandas sonoras. Banco de 89 películas frikis, 10 rondas, puntuación por acierto y rapidez, modo de dificultad (3/5/10 segundos), tarjeta de resultado para compartir y descargar, audio preview vía iTunes API sin almacenar archivos en el servidor y ranking online (diario, semanal, histórico e insignias, con consulta de días y semanas pasadas y tarjeta propia para compartir cada clasificación).
+- **Juego de Bandas Sonoras** (`juegos/juegobsos/`): minijuego online para adivinar películas a partir de fragmentos de sus bandas sonoras. Banco de 288 películas frikis, 10 rondas, puntuación por acierto y rapidez, modo de dificultad (3/5/10 segundos), tarjeta de resultado para compartir y descargar, audio preview vía iTunes API sin almacenar archivos en el servidor y ranking online (diario, semanal, histórico e insignias, con consulta de días y semanas pasadas y tarjeta propia para compartir cada clasificación).
 - Diseño adaptable a móvil, tableta y escritorio, con una estética de cómic y aire friki.
 - Navegación por teclado, textos alternativos y contraste cuidado.
 - Sin dependencias de JavaScript: solo HTML, CSS y JS del navegador.
@@ -127,7 +127,7 @@ La web incluye un minijuego online autocontenido en `juegos/juegobsos/index.html
 | Dato | Valor |
 |---|---|
 | URL | `https://www.peskitoymedio.es/juegos/juegobsos/` |
-| Banco de películas | 89 títulos frikis (cine, animación, sci-fi, cultos, ganadores del Óscar) |
+| Banco de películas | 288 títulos frikis (cine, animación, sci-fi, cultos, ganadores del Óscar) |
 | Rondas por partida | 10 |
 | Duración de cada pista | 3 s (Leyenda), 5 s (Normal) o 10 s (Relax) |
 | Puntuación | 100 puntos fijos por acierto + hasta 50 de bonus por rapidez (máx. 1500 por ronda) |
@@ -144,6 +144,35 @@ Cada ronda muestra:
 - Una barra de progreso que se agota al tiempo que suena el clip.
 
 Al terminar se muestra una pantalla final con la puntuación, el veredicto ("Maestro Absoluto de las BSOs", etc.), el listado de películas acertadas y falladas, y botones para compartir la tarjeta de resultado en X, WhatsApp, Facebook y Telegram (Web Share API con archivo adjunto cuando el navegador lo permite).
+
+### Añadir películas nuevas
+
+1. Añade la entrada al final de `window.PELICULAS_BSO` en `peliculas.js`, manteniendo el formato existente:
+
+   ```js
+   {
+     "titulo": "La cosa",
+     "consulta": "Humanity, Pt. 1 Ennio Morricone The Thing (Original Motion Picture Soundtrack)"
+   }
+   ```
+
+2. **`titulo`:** nombre habitual en el banco, **sin año**, salvo que existan varias versiones de la misma película y el año sea necesario para distinguirlas.
+3. **`consulta`:** primero el **tema más famoso** (no el título de la película), después el artista si ayuda a desambiguar y, por último, el **nombre exacto del álbum en Apple Music**. La búsqueda de iTunes es difusa: con solo el título de la película suele devolver versiones de otros artistas o directamente otra canción, y el script se queda con el primer resultado que tenga preview. Cuanto más exactos sean tema, artista y álbum, más fiable es la coincidencia.
+   - El script busca en el catálogo de **Apple Music España** (`country=ES`). Comprueba que el álbum está disponible allí; si la BSO oficial no lo está, usa el álbum que sí exista y contenga ese tema (por ejemplo, una recopilación orquestal).
+   - Evita consultas genéricas como `Main Title` sin artista ni álbum: hay decenas de pistas con ese nombre.
+4. Genera los previews desde `juegos/juegobsos`:
+
+   ```bash
+   python generar-previews.py
+   ```
+
+   Es incremental: solo busca las consultas nuevas y conserva las existentes. Para rehacer una concreta usa `python generar-previews.py --term "texto de la consulta"`; para todas, `--forzar`.
+5. Verifica la coincidencia en `previews.js`: la clave es la `consulta` y debe apuntar a la `pista`, `artista` y `album` esperados. También puedes probarla en `lab-bso.html`. Si iTunes ha devuelto otra canción, corrige la `consulta` y repite el paso anterior con `--term` hasta que el preview sea el tema correcto.
+6. Comprueba que no hay títulos duplicados y que todas las entradas tienen preview:
+
+   ```bash
+   node -e "global.window={}; require('./peliculas.js'); require('./previews.js'); const p=window.PELICULAS_BSO, c=window.APPLE_PREVIEWS.previews; const dup=p.map(x=>x.titulo).filter((t,i,a)=>a.indexOf(t)!==i); const sin=p.filter(x=>!c[x.consulta]||!c[x.consulta].url); console.log('peliculas',p.length,'previews',Object.keys(c).length,'duplicados',dup.length,'sinPreview',sin.length);"
+   ```
 
 ### SEO y metadatos
 

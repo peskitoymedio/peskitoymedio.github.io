@@ -1077,5 +1077,89 @@ window.PELICULAS_BSO = [
   {
     "titulo": "Por un puñado de dólares",
     "consulta": "A Fistful of Dollars Main Theme Ennio Morricone Original Soundtrack"
+  },
+  {
+    "titulo": "Psicosis",
+    "consulta": "Psycho Prelude Bernard Herrmann Psycho (The Complete Original Motion Picture Score)"
+  },
+  {
+    "titulo": "La gran evasión",
+    "consulta": "The Great Escape (From \"The Great Escape\") London Festival Orchestra & Stanley Black The Guns of Navarone - Music from World War II Films"
+  },
+  {
+    "titulo": "Goldfinger",
+    "consulta": "Main Title - Goldfinger Shirley Bassey Goldfinger (Original Motion Picture Soundtrack) [Expanded Edition]"
+  },
+  {
+    "titulo": "La noche de Halloween",
+    "consulta": "Halloween Theme Main Title John Carpenter Halloween (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Vértigo",
+    "consulta": "Prelude and Rooftop Bernard Herrmann Vertigo (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Con la muerte en los talones",
+    "consulta": "Overture (Main Title) Bernard Herrmann North By Northwest (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Mars Attacks!",
+    "consulta": "Introduction and Main Title (From \"Mars Attacks\") Danny Elfman The Film Music of Danny Elfman"
+  },
+  {
+    "titulo": "En busca del valle encantado",
+    "consulta": "If We Hold On Together Diana Ross The Land Before Time (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Fievel y el Nuevo Mundo",
+    "consulta": "Somewhere Out There Linda Ronstadt James Ingram An American Tail (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Ready Player One",
+    "consulta": "The Oasis Alan Silvestri Ready Player One (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "La cosa",
+    "consulta": "Humanity, Pt. 1 Ennio Morricone The Thing (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Érase una vez en América",
+    "consulta": "Once Upon a Time in America Ennio Morricone Once Upon a Time in America (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "El resplandor",
+    "consulta": "Main Title (The Shining) Wendy Carlos Rachel Elkind The Shining (Selections from the Original Motion Picture Soundtrack) - Single"
+  },
+  {
+    "titulo": "Mulholland Drive",
+    "consulta": "Mulholland Drive (Original Motion Picture Soundtrack) - EP"
+  },
+  {
+    "titulo": "Una historia verdadera",
+    "consulta": "Rose's Theme Angelo Badalamenti The Straight Story (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Akira",
+    "consulta": "KANEDA Geinoh Yamashirogumi AKIRA REMIX"
+  },
+  {
+    "titulo": "El club de la lucha",
+    "consulta": "What Is Fight Club? The Dust Brothers Fight Club (Original Motion Picture Score)"
+  },
+  {
+    "titulo": "Requiem por un sueño",
+    "consulta": "Lux Aeterna Clint Mansell Requiem for a Dream (Soundtrack from the Motion Picture)"
+  },
+  {
+    "titulo": "Seven",
+    "consulta": "The Last Seven Days Howard Shore Seven: Complete Original Score (Collector's Edition)"
+  },
+  {
+    "titulo": "Gattaca",
+    "consulta": "The Morrow Michael Nyman Gattaca (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "El silencio de los corderos",
+    "consulta": "Main Title Howard Shore The Silence of the Lambs (Soundtrack)"
   }
 ];
