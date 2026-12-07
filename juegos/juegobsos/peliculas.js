@@ -828,7 +828,7 @@ window.PELICULAS_BSO = [
   },
   {
     "titulo": "Victor o Victoria",
-    "consulta": "Le Jazz Hot Victor Victoria Henry Mancini Original Soundtrack"
+    "consulta": "Crazy World Victor / Victoria (Original Motion Picture Soundtrack) [Deluxe Version]"
   },
   {
     "titulo": "Hatari!",
@@ -1036,7 +1036,7 @@ window.PELICULAS_BSO = [
   },
   {
     "titulo": "Malena",
-    "consulta": "Malèna (Colonna sonora originale del film) Inchini ipocriti"
+    "consulta": "Malèna (Colonna sonora originale del film)"
   },
   {
     "titulo": "Frida",
