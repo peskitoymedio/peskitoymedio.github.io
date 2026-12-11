@@ -3,13 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>¡Adivina la BSO! · Juego de Bandas Sonoras · Peskito y Medio</title>
-  <meta name="description" content="Juego online de Bandas Sonoras de Peskito y Medio. Escucha fragmentos de BSOs míticas de cine y series y adivina de qué película son. ¡Demuestra que eres un experto!">
+  <title>Adivina la BSO: juego de bandas sonoras de películas | Peskito y Medio</title>
+  <meta name="description" content="Juego gratis para adivinar bandas sonoras de películas. Escucha un fragmento, reconoce la BSO y adivina la película en 10 rondas. Un trivial musical de cine creado por Peskito y Medio.">
   <meta name="theme-color" content="#0B1B2D">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="keywords" content="adivina la banda sonora, juego de bandas sonoras, adivinar BSO, quiz de bandas sonoras, trivial musical, adivina la canción de película, juego musical de cine, reconocer bandas sonoras, bandas sonoras de películas">
+  <meta name="author" content="Peskito y Medio">
+  <meta name="application-name" content="Adivina la BSO">
   <link rel="icon" type="image/x-icon" href="/favicon.ico" sizes="any">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icons/bso-192.png">
   <link rel="canonical" href="https://www.peskitoymedio.es/juegos/juegobsos/">
+  <link rel="alternate" hreflang="es" href="https://www.peskitoymedio.es/juegos/juegobsos/">
+  <link rel="alternate" hreflang="x-default" href="https://www.peskitoymedio.es/juegos/juegobsos/">
 
   <!-- Open Graph / Twitter: imagen de vista previa al compartir la URL -->
   <meta property="og:type" content="website">
@@ -26,7 +32,109 @@
   <meta name="twitter:title" content="¡Adivina la BSO! · Juego de Bandas Sonoras">
   <meta name="twitter:description" content="Escucha 10 bandas sonoras míticas y pipongueras, adivina la película y presume de puntuación.">
   <meta name="twitter:image" content="https://www.peskitoymedio.es/juegos/juegobsos/og-image.png">
+  <meta name="twitter:image:alt" content="Juego Adivina la BSO de Peskito y Medio">
 
+
+  <!-- Datos estructurados para buscadores -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "@id": "https://www.peskitoymedio.es/juegos/juegobsos/#app",
+        "name": "Adivina la BSO",
+        "alternateName": ["Juego de Bandas Sonoras", "Quiz de bandas sonoras de cine", "Trivial musical de películas"],
+        "url": "https://www.peskitoymedio.es/juegos/juegobsos/",
+        "description": "Juego online gratis para adivinar bandas sonoras de películas. Escucha fragmentos de BSOs míticas, reconoce la canción y adivina la película en 10 rondas.",
+        "applicationCategory": "GameApplication",
+        "genre": ["Música", "Cine", "Trivia"],
+        "gamePlatform": ["Web browser", "Mobile web"],
+        "operatingSystem": "Any",
+        "inLanguage": "es-ES",
+        "isAccessibleForFree": true,
+        "numberOfPlayers": {
+          "@type": "QuantitativeValue",
+          "minValue": 1,
+          "maxValue": 1
+        },
+        "image": "https://www.peskitoymedio.es/juegos/juegobsos/og-image.png",
+        "screenshot": "https://www.peskitoymedio.es/juegos/juegobsos/og-image.png",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "EUR"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "Peskito y Medio",
+          "url": "https://www.peskitoymedio.es/"
+        },
+        "isPartOf": {
+          "@type": "WebSite",
+          "name": "Peskito y Medio",
+          "url": "https://www.peskitoymedio.es/"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "https://www.peskitoymedio.es/juegos/juegobsos/#breadcrumb",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Peskito y Medio",
+            "item": "https://www.peskitoymedio.es/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Adivina la BSO",
+            "item": "https://www.peskitoymedio.es/juegos/juegobsos/"
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://www.peskitoymedio.es/juegos/juegobsos/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "¿Cómo se juega a Adivina la BSO?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Pulsa en jugar, escucha un fragmento de 5 segundos de una banda sonora y elige la película correcta entre cuatro opciones. Hay 10 rondas y cuanto antes aciertes, más puntos consigues."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "?El juego de bandas sonoras es gratis?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "S?. Adivina la BSO es un juego online gratis de Peskito y Medio. Se juega desde el navegador, sin descargas ni registro obligatorio."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "¿Qué tipo de música aparece en el juego?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "El juego incluye bandas sonoras míticas de películas de cine. Cada partida mezcla temas conocidos para poner a prueba tu oído y tu memoria cinéfila."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "?Puedo competir con otras personas?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "S?. Al terminar la partida puedes guardar tu alias y aparecer en el ranking diario, semanal e histórico del juego de BSOs de Peskito y Medio."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
   <!-- Fuentes e iconos -->
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
@@ -847,6 +955,28 @@
         <small style="margin-top: 20px;">Los botones de imagen abren el menú de compartir de tu dispositivo <strong>con la tarjeta y el resumen de películas adjuntos</strong> cuando el navegador lo permite (móviles y navegadores compatibles). «Compartir historia» usa una tarjeta vertical 9:16; si el navegador no puede adjuntarla, se descarga y puedes subirla desde Instagram → Historia → galería. Si no hay menú nativo, los enlaces abren la red social correspondiente: usa «Descargar» para adjuntar la tarjeta a mano.</small>
         <button type="button" class="pwa-install-link" hidden>Instalar el juego en este dispositivo</button>
       </section>
+      <section class="game-card" id="sobre-el-juego" aria-labelledby="sobre-el-juego-titulo" style="margin-top: 24px;">
+        <h2 id="sobre-el-juego-titulo" style="font-family: var(--font-display); font-size: 2rem; color: var(--navy); margin: 0 0 12px; text-align:center;">Juego de bandas sonoras de películas</h2>
+        <p style="margin: 0 0 14px; color: #334;">Adivina la BSO es un juego musical de cine creado por <a href="../../index.html">Peskito y Medio</a>. Si te gusta reconocer bandas sonoras, jugar a un trivial musical o adivinar la canción de una película, aquí tienes 10 rondas rápidas para demostrarlo.</p>
+        <div style="display:grid; gap: 14px;">
+          <details style="border:2px solid var(--ink); border-radius: 14px; padding: 12px 14px; background: #fffaf2;">
+            <summary style="cursor:pointer; font-weight: 800; color: var(--ink);">¿Cómo se juega a Adivina la BSO?</summary>
+            <p style="margin:10px 0 0; color:#334;">Escucha un fragmento de 5 segundos, elige la película correcta entre cuatro opciones y suma puntos. Cuanto más rápido aciertes, más puntuación consigues.</p>
+          </details>
+          <details style="border:2px solid var(--ink); border-radius: 14px; padding: 12px 14px; background: #fffaf2;">
+            <summary style="cursor:pointer; font-weight: 800; color: var(--ink);">¿Es un juego gratis?</summary>
+            <p style="margin:10px 0 0; color:#334;">Sí. Es un juego online gratis, jugable desde el navegador del móvil o del ordenador, sin necesidad de descargar nada.</p>
+          </details>
+          <details style="border:2px solid var(--ink); border-radius: 14px; padding: 12px 14px; background: #fffaf2;">
+            <summary style="cursor:pointer; font-weight: 800; color: var(--ink);">¿Qué bandas sonoras aparecen?</summary>
+            <p style="margin:10px 0 0; color:#334;">BSOs míticas de películas de cine. Cada partida es distinta y sirve como quiz musical para poner a prueba tu oído cinéfilo.</p>
+          </details>
+          <details style="border:2px solid var(--ink); border-radius: 14px; padding: 12px 14px; background: #fffaf2;">
+            <summary style="cursor:pointer; font-weight: 800; color: var(--ink);">¿Hay ranking?</summary>
+            <p style="margin:10px 0 0; color:#334;">Sí. Puedes guardar tu alias y competir en el <a href="./ranking.html">ranking de BSOs</a> diario, semanal e histórico.</p>
+          </details>
+        </div>
+      </section>
     </div>
   </main>
 
@@ -1045,6 +1175,7 @@
       if(rounds.length<4){$('loadmsg').textContent="No he podido cargar suficientes bandas sonoras. Revisa la conexión e inténtalo otra vez.";return}
       r=0;score=0;results=[];$('pts').textContent=0;
       $('start').classList.add('hidden'); $('game').classList.remove('hidden');
+      const faq = $('sobre-el-juego'); if (faq) faq.classList.add('hidden');
       document.body.classList.add('jugando');
       loadRound();
       // En móvil, dejar #game arriba del contenedor con scroll. Se calcula
@@ -1772,6 +1903,7 @@
       $('share').classList.remove('compartir-destacado');
       $('share-links').classList.remove('compartir-destacado');
       $('end').classList.add('hidden'); $('start').classList.remove('hidden');
+      const faq = $('sobre-el-juego'); if (faq) faq.classList.remove('hidden');
       document.body.classList.remove('jugando');
     };
 
