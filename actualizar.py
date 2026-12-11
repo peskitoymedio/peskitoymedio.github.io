@@ -1734,15 +1734,21 @@ def asset_url(page_dir: Path, ref: str) -> str:
 
     Evita que el navegador sirva una versión antigua cacheada tras un cambio
     de estilos o scripts. El hash solo cambia cuando cambia el archivo.
+
+    Se calcula sobre el contenido con saltos de línea normalizados a ``\\n``:
+    Windows guarda los ficheros en CRLF y el runner de GitHub en LF, así que
+    hashear los bytes crudos producía un hash distinto en cada plataforma y
+    reescribía todas las páginas en cada ejecución del actualizador.
     """
     if ref.startswith(("http://", "https://", "//", "data:")):
         return ref
     clean = ref.split("?")[0]
     base = ROOT if clean.startswith("/") else page_dir
     try:
-        digest = hashlib.sha1((base / clean.lstrip("/")).resolve().read_bytes()).hexdigest()[:8]
+        data = (base / clean.lstrip("/")).resolve().read_bytes()
     except OSError:
         return ref
+    digest = hashlib.sha1(data.replace(b"\r\n", b"\n")).hexdigest()[:8]
     return clean + "?v=" + digest
 
 
