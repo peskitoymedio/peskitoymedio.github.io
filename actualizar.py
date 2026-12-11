@@ -1611,6 +1611,15 @@ def cover_url(episode: dict, prefix: str) -> str:
     return prefix + image
 
 
+def cover_source(episode: dict, prefix: str) -> str:
+    """Ruta de la portada para <img>: WebP si ya existe, JPEG si no."""
+    image = str(episode.get("img") or FALLBACK_IMG).lstrip("/")
+    webp = Path(image).with_suffix(".webp")
+    if (ROOT / webp).is_file():
+        return prefix + webp.as_posix()
+    return cover_url(episode, prefix)
+
+
 def _clean_description_text(text: str) -> str:
     """Quita minutajes, URLs y relleno de las notas del episodio."""
     text = re.sub(r"\s+", " ", str(text or "")).strip()
@@ -1853,11 +1862,11 @@ def player_html(episode: dict) -> str:
     return f"""  <div class="mini-player" id="player" aria-hidden="true"
        data-audio="{attr(audio)}"
        data-title="{attr(episode.get('title', ''))}"
-       data-image="{attr(cover_url(episode, '../'))}"
+       data-image="{attr(cover_source(episode, '../'))}"
        data-subtitle="{attr(subtitle)}"
        data-cover-alt="{attr('Portada de ' + episode.get('title', ''))}">
     <div class="player-inner">
-      <img class="player-cover" id="player-cover" src="{cover_url(episode, '../')}" alt="{attr('Portada de ' + episode.get('title', ''))}" width="56" height="56">
+      <img class="player-cover" id="player-cover" src="{cover_source(episode, '../')}" alt="{attr('Portada de ' + episode.get('title', ''))}" width="56" height="56">
       <div class="player-info">
         <strong class="player-title" id="player-title">{escape(episode.get('title', ''))}</strong>
         <span class="player-sub" id="player-sub">{escape(subtitle)}</span>
@@ -1892,7 +1901,7 @@ def episode_card(
     badge = escape(episode_badge(episode))
     type_name = episode.get("type", "programa")
     type_label = TYPE_LABEL.get(type_name, "Episodio")
-    image = cover_url(episode, prefix)
+    image = cover_source(episode, prefix)
     search_text = ""
     if with_search_text:
         search_text = (
@@ -2263,8 +2272,7 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
   <meta name="twitter:image:alt" content="{attr('Portada del episodio: ' + title)}">
 
   <!-- Fuentes e iconos -->
-  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="../css/icons.css">
   <link rel="stylesheet" href="../css/styles.css">
   <link rel="stylesheet" href="../css/episodio.css">
 
@@ -2297,7 +2305,7 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
       <div class="ep-detail-bg" aria-hidden="true"></div>
       <div class="container ep-detail-grid">
         <figure class="ep-detail-cover reveal">
-          <img src="{attr(cover_url(episode, '../'))}" alt="{attr('Portada del episodio: ' + title)}" width="600" height="600">
+          <img src="{attr(cover_source(episode, '../'))}" alt="{attr('Portada del episodio: ' + title)}" width="600" height="600" fetchpriority="high">
         </figure>
 
         <div class="ep-detail-copy">
@@ -2462,8 +2470,7 @@ def build_archive_page(episodes: list[dict], latest: dict | None) -> str:
   <meta name="twitter:image" content="{attr(absolute_url('img/og-default.jpg'))}">
   <meta name="twitter:image:alt" content="Peskito y Medio, tu podcast friki en español">
 
-  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="../css/icons.css">
   <link rel="stylesheet" href="../css/styles.css">
   <link rel="stylesheet" href="../css/episodio.css">
 
@@ -2834,6 +2841,25 @@ def generate_site(
 # Portadas
 # ---------------------------------------------------------------------------
 
+def save_webp(source: Path, max_size: int = 600) -> bool:
+    """Crea la versión WebP de una portada a partir del JPEG/PNG original."""
+    try:
+        from PIL import Image  # type: ignore
+    except ImportError:
+        return False
+    destination = source.with_suffix(".webp")
+    try:
+        if destination.exists() and destination.stat().st_mtime >= source.stat().st_mtime:
+            return True
+        with Image.open(source) as image:
+            image = image.convert("RGB")
+            image.thumbnail((max_size, max_size), Image.LANCZOS)
+            image.save(destination, "WEBP", quality=82, method=6)
+        return True
+    except Exception:
+        return False
+
+
 def optimize_cover(path: Path, max_size: int = 600) -> str | None:
     """Reduce la portada si hay Pillow o ffmpeg disponibles. Devuelve el método usado."""
     try:
@@ -2843,6 +2869,7 @@ def optimize_cover(path: Path, max_size: int = 600) -> str | None:
             image = image.convert("RGB")
             image.thumbnail((max_size, max_size), Image.LANCZOS)
             image.save(path, "JPEG", quality=84, optimize=True, progressive=True)
+        save_webp(path, max_size=max_size)
         return "Pillow"
     except ImportError:
         pass
@@ -2882,6 +2909,7 @@ def optimize_cover(path: Path, max_size: int = 600) -> str | None:
 def download_cover(url: str, destination: Path) -> str | None:
     """Descarga la portada. Devuelve el método de optimización o None si no había que descargar."""
     if destination.exists() and destination.stat().st_size > 1000:
+        save_webp(destination)
         return None
     if not url:
         return None

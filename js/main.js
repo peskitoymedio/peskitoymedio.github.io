@@ -25,6 +25,9 @@
   };
 
   /* ---------- Utilidades ---------- */
+  const coverSrc = (ep) =>
+    String(ep.img || "").replace(/\.(jpe?g|png)$/i, ".webp");
+
   const escapeHtml = (value) =>
     String(value)
       .replace(/&/g, "&amp;")
@@ -178,7 +181,7 @@
 
     state.currentId = ep.id;
     audio.src = ep.audio;
-    playerCover.src = ep.img;
+    playerCover.src = coverSrc(ep);
     playerCover.alt = "Portada de " + ep.title;
     playerTitle.textContent = ep.title;
     playerSub.textContent =
@@ -342,7 +345,7 @@
       '<article class="ep-card" data-episode-id="' + ep.id + '" style="--i:' + (index % PAGE_SIZE) + '">' +
         '<div class="ep-cover">' +
           '<a class="ep-cover-link" href="' + page + '" aria-label="Ver la ficha de ' + title + '">' +
-            '<img src="' + ep.img + '" alt="Portada del episodio: ' + title + '" loading="lazy" width="400" height="400">' +
+            '<img src="' + coverSrc(ep) + '" alt="Portada del episodio: ' + title + '" loading="lazy" width="400" height="400">' +
           '</a>' +
           '<span class="ep-badge">' + badgeFor(ep) + '</span>' +
           '<button class="ep-play" type="button" data-play-id="' + ep.id + '" aria-label="Reproducir: ' + title + '">' +
