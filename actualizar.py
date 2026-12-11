@@ -1501,7 +1501,11 @@ def ranking_lastmod() -> str:
 
 
 def check_game_assets() -> None:
-    """Avisa si falta el HTML, la imagen OG, el ranking o el service worker."""
+    """Avisa si faltan la imagen social o el 404 además de los assets del juego."""
+    for name in ("img/og-default.jpg", "404.html"):
+        path = ROOT / name
+        if not path.is_file():
+            print("AVISO: falta el archivo del sitio: " + name)
     for name in ("index.html", "og-image.png", "ranking.html", "sw.js"):
         path = GAME_BSOS_DIR / name
         if not path.is_file():
@@ -1607,15 +1611,109 @@ def cover_url(episode: dict, prefix: str) -> str:
     return prefix + image
 
 
-def meta_description(episode: dict, limit: int = 158) -> str:
-    text = re.sub(r"\s+", " ", str(episode.get("desc") or "")).strip()
+def _clean_description_text(text: str) -> str:
+    """Quita minutajes, URLs y relleno de las notas del episodio."""
+    text = re.sub(r"\s+", " ", str(text or "")).strip()
+    # URLs sueltas o entre paréntesis.
+    text = re.sub(r"\s*\(\s*https?://[^)]*\)", " ", text, flags=re.IGNORECASE)
+    text = re.sub(r"https?://\S+", " ", text, flags=re.IGNORECASE)
+    text = re.sub(
+        r"^\s*(?:vamos con el men[uú] del d[ií]a|men[uú] del d[ií]a)\s*:?\s*",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        r"\b(?:en )?el men[uú] del d[ií]a hay\s*:?\s*",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        r"\b(?:en )?el men[uú] de hoy\s*:?\s*",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    # Minutajes sueltos ("00:00 - ") que hayan quedado en el texto.
+    text = re.sub(
+        r"(?<![\d:])\d{1,2}:\d{2}(?::\d{2})?(?![\d:])\s*[-–—]?\s*",
+        "",
+        text,
+    )
+    text = re.sub(r"\s+([,.;:!?])", r"\1", text)
+    return re.sub(r"\s+", " ", text).strip(" .-–—·")
+
+
+def _trim_description(text: str, limit: int = 158) -> str:
+    """Recorta en límite de frase o de cláusula, sin cortes a media palabra."""
     if len(text) <= limit:
         return text
-    cut = text[:limit]
-    last_space = cut.rfind(" ")
+    window = text[:limit]
+    cut = max(window.rfind(". "), window.rfind("! "), window.rfind("? "))
+    if cut >= 85:
+        return window[: cut + 1].strip()
+    clause = max(window.rfind(": "), window.rfind("; "), window.rfind(" · "))
+    if clause >= 85:
+        return window[:clause].rstrip(" :;·") + "."
+    last_space = window.rfind(" ")
     if last_space > 0:
-        cut = cut[:last_space]
-    return cut.rstrip(" .,-") + "…"
+        window = window[:last_space]
+    return window.rstrip(" .,-–—:;") + "…"
+
+
+def meta_description(episode: dict, limit: int = 158) -> str:
+    """Resumen natural para meta description, sin menús de capítulos ni cortes raros."""
+    html = str(episode.get("descHtml") or "")
+    # Fuera las tarjetas de capítulos (span.ep-desc-line) completas.
+    prose = re.sub(
+        r'<span class="ep-desc-line".*?ep-desc-line-icon[^>]*>\s*</i>\s*</span>',
+        " ",
+        html,
+        flags=re.DOTALL,
+    )
+    text = _clean_description_text(plain_text_html(prose))
+    if len(text) < 80:
+        text = _clean_description_text(plain_text_html(html))
+    if len(text) < 80:
+        fallback = "Escucha " + str(episode.get("title") or "").strip()
+        fallback += " en Peskito y Medio, el podcast friki en español."
+        return _trim_description(fallback, limit)
+    return _trim_description(text, limit)
+
+
+def seo_title(episode: dict, limit: int = 68) -> str:
+    """Título de pestaña: conserva el título completo del H1 y solo añade la
+    marca cuando cabe. Las keywords de producto no se recortan nunca."""
+    title = re.sub(r"\s+", " ", str(episode.get("title") or "")).strip()
+    brand = " · Peskito y Medio"
+    if not title:
+        return "Peskito y Medio"
+    if len(title) + len(brand) <= limit:
+        return title + brand
+    return title
+
+
+def social_title(episode: dict, limit: int = 68) -> str:
+    """Título corto solo para tarjetas sociales: recorta por segmentos."""
+    title = re.sub(r"\s+", " ", str(episode.get("title") or "")).strip()
+    if not title:
+        return "Peskito y Medio"
+    if len(title) <= limit:
+        return title
+    parts = re.split(r"\s+[-–—/|]\s+", title)
+    head = parts[0]
+    for part in parts[1:]:
+        candidate = head + " - " + part
+        if len(candidate) > limit:
+            break
+        head = candidate
+    if len(head) >= 30:
+        return head
+    cut = title[:limit]
+    if " " in cut:
+        cut = cut[: cut.rfind(" ")]
+    return cut.rstrip(" .,-–—:;|")
 
 
 def site_header(prefix: str, cta_html: str, active: str = "") -> str:
@@ -1624,22 +1722,22 @@ def site_header(prefix: str, cta_html: str, active: str = "") -> str:
         return f'<a href="{href}"{current}>{label}</a>'
 
     nav_links = "\n".join(
-        "        " + nav_link(label, f"{prefix}{href}", key)
+        "        " + nav_link(label, href, key)
         for label, href, key in (
-            ("El podcast", "index.html#sobre", "podcast"),
-            ("Presentación", "index.html#presentacion", "presentacion"),
-            ("Últimos episodios", "index.html#episodios", "ultimos"),
-            ("Todos los episodios", "episodios/", "todos"),
-            ("Equipo", "index.html#equipo", "equipo"),
-            ("Reconocimientos", "index.html#reconocimientos", "reconocimientos"),
-            ("Juego BSOs", "juegos/juegobsos/", "juego"),
-            ("Escúchanos", "index.html#escuchanos", "escuchanos"),
+            ("El podcast", "/#sobre", "podcast"),
+            ("Presentación", "/#presentacion", "presentacion"),
+            ("Últimos episodios", "/#episodios", "ultimos"),
+            ("Todos los episodios", "/episodios/", "todos"),
+            ("Equipo", "/#equipo", "equipo"),
+            ("Reconocimientos", "/#reconocimientos", "reconocimientos"),
+            ("Juego BSOs", "/juegos/juegobsos/", "juego"),
+            ("Escúchanos", "/#escuchanos", "escuchanos"),
         )
     )
 
     return f"""  <header class="site-header" id="site-header">
     <div class="container nav-inner">
-      <a class="brand" href="{prefix}index.html" aria-label="Peskito y Medio, ir al inicio">
+      <a class="brand" href="/" aria-label="Peskito y Medio, ir al inicio">
         <span class="brand-badge"><img src="{prefix}img/logo-badge.webp" alt="Logo de Peskito y Medio" width="46" height="46"></span>
         <span class="brand-text">
           <span class="brand-name">Peskito</span>
@@ -1665,7 +1763,7 @@ def site_footer(prefix: str) -> str:
     return f"""  <footer class="site-footer">
     <div class="container footer-grid">
       <div class="footer-brand">
-        <a class="brand brand--footer" href="{prefix}index.html" aria-label="Peskito y Medio, ir al inicio">
+        <a class="brand brand--footer" href="/" aria-label="Peskito y Medio, ir al inicio">
           <span class="brand-badge"><img src="{prefix}img/logo-badge.webp" alt="Logo de Peskito y Medio" width="46" height="46"></span>
           <span class="brand-text">
             <span class="brand-name">Peskito</span>
@@ -1685,13 +1783,13 @@ def site_footer(prefix: str) -> str:
 
       <div class="footer-col">
         <h3>Explora</h3>
-        <a href="{prefix}index.html#sobre">El podcast</a>
-        <a href="{prefix}index.html#presentacion">Presentación</a>
-        <a href="{prefix}episodios/">Todos los episodios</a>
-        <a href="{prefix}index.html#equipo">Equipo</a>
-        <a href="{prefix}index.html#reconocimientos">Reconocimientos</a>
-        <a href="{prefix}juegos/juegobsos/">Juego BSOs</a>
-        <a href="{prefix}index.html#escuchanos">Escúchanos</a>
+        <a href="/#sobre">El podcast</a>
+        <a href="/#presentacion">Presentación</a>
+        <a href="/episodios/">Todos los episodios</a>
+        <a href="/#equipo">Equipo</a>
+        <a href="/#reconocimientos">Reconocimientos</a>
+        <a href="/juegos/juegobsos/">Juego BSOs</a>
+        <a href="/#escuchanos">Escúchanos</a>
       </div>
 
       <div class="footer-col">
@@ -1714,14 +1812,14 @@ def site_footer(prefix: str) -> str:
 
     <div class="container footer-bottom">
       <p>© <span id="year">{year}</span> Peskito y Medio · Tu Podcast Friki. Hecho con ukelele, risas y mucho cariño.</p>
-      <p class="footer-credits">Datos y portadas: <a href="https://www.ivoox.com/podcast-peskito-medio-tu-podcast-friki_sq_f1661614_1.html" target="_blank" rel="noopener">iVoox</a> · Web estática hecha por un peskito. · <a href="{prefix}privacidad.html">Política de privacidad</a></p>
+      <p class="footer-credits">Datos y portadas: <a href="https://www.ivoox.com/podcast-peskito-medio-tu-podcast-friki_sq_f1661614_1.html" target="_blank" rel="noopener">iVoox</a> · Web estática hecha por un peskito. · <a href="/privacidad.html">Política de privacidad</a></p>
     </div>
   </footer>"""
 
 
 def topbar(prefix: str, latest: dict | None, current: bool = False) -> str:
     if current:
-        link = prefix + "index.html#episodios"
+        link = "/#episodios"
         label = "Peskito y Medio"
         detail = "Tu podcast friki"
     elif latest:
@@ -1729,7 +1827,7 @@ def topbar(prefix: str, latest: dict | None, current: bool = False) -> str:
         label = "Último programa:"
         detail = episode_badge(latest) + " · " + short_title(latest)
     else:
-        link = prefix + "index.html#episodios"
+        link = "/#episodios"
         label = "Peskito y Medio"
         detail = "Tu podcast friki"
 
@@ -1916,6 +2014,8 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
     image = absolute_url(episode.get("img") or FALLBACK_IMG)
     description = meta_description(episode)
     title = episode.get("title", "")
+    title_tag = seo_title(episode)
+    twitter_title = social_title(episode)
     badge = episode_badge(episode)
     type_name = episode.get("type", "programa")
     type_label = TYPE_LABEL.get(type_name, "Episodio")
@@ -1951,11 +2051,10 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
             "contentUrl": episode["audio"],
             "encodingFormat": "audio/mpeg",
         }
-        if transcript:
-            episode_ld["associatedMedia"]["transcript"] = (
-                SITE_URL + "transcripciones/" + transcript["id"] + ".srt"
-            )
     if transcript:
+        episode_ld["transcript"] = (
+            SITE_URL + "transcripciones/" + transcript["id"] + ".srt"
+        )
         episode_ld["accessibilityFeature"] = "transcript"
     episode_ld["partOfSeries"] = {
         "@type": "PodcastSeries",
@@ -1963,12 +2062,45 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
         "name": "Peskito y Medio - Tu Podcast Friki",
         "url": SITE_URL,
         "webFeed": "https://feeds.feedburner.com/PeskitoYMedio",
+        "numberOfEpisodes": len([item for item in episodes if item.get("slug")]),
     }
     episode_ld["author"] = {
         "@type": "Organization",
         "@id": SITE_URL + "#organization",
         "name": "Peskito y Medio",
         "url": SITE_URL,
+    }
+
+    organization_ld = {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "@id": SITE_URL + "#organization",
+        "name": "Peskito y Medio",
+        "alternateName": "PYM",
+        "url": SITE_URL,
+        "logo": SITE_URL + "img/logo-800.jpg",
+        "sameAs": [
+            "https://www.ivoox.com/podcast-peskito-medio-tu-podcast-friki_sq_f1661614_1.html",
+            "https://open.spotify.com/show/3dxYih3F7UfO4Oeser3W0I",
+            "https://itunes.apple.com/es/podcast/peskito-y-medio/id1453280178",
+            "https://music.amazon.com/podcasts/02bd09ae-faf8-4bad-9bf4-cb2c8bb3e054/peskito-y-medio-tu-podcast-friki",
+            "https://youtube.com/channel/UCXAHPVKfZA6GyViUag-nBgw",
+            "https://www.instagram.com/peskitoymedio",
+            "https://x.com/peskito3",
+            "https://facebook.com/PeskitoYMedio",
+            "https://mastodon.social/@PeskitoyMedio",
+            "https://vm.tiktok.com/ZMFQnXacU/",
+            "https://linktr.ee/peskitoymedio",
+        ],
+    }
+    website_ld = {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "@id": SITE_URL + "#website",
+        "name": "Peskito y Medio",
+        "url": SITE_URL,
+        "inLanguage": "es-ES",
+        "publisher": {"@id": SITE_URL + "#organization"},
     }
 
     breadcrumb_ld = {
@@ -2049,7 +2181,7 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
             <span class="section-kicker">Sigue escuchando</span>
             <h2 id="related-title">Más <span class="marker marker--orange">Peskito</span></h2>
           </div>
-          <a class="btn btn-ghost" href="index.html">Ver todo el archivo <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          <a class="btn btn-ghost" href="/episodios/">Ver todo el archivo <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
         </div>
         <div class="episode-grid">
 {cards}
@@ -2099,8 +2231,9 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{escape(title)} · Peskito y Medio</title>
+  <title>{escape(title_tag)}</title>
   <meta name="description" content="{attr(description)}">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <meta name="author" content="Peskito y Medio">
   <meta name="theme-color" content="#0B1B2D">
   <link rel="canonical" href="{attr(url)}">
@@ -2117,14 +2250,17 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
   <meta property="og:description" content="{attr(description)}">
   <meta property="og:url" content="{attr(url)}">
   <meta property="og:image" content="{attr(image)}">
+  <meta property="og:image:width" content="600">
+  <meta property="og:image:height" content="600">
   <meta property="og:image:alt" content="{attr('Portada del episodio: ' + title)}">
   <meta property="article:published_time" content="{attr(episode.get('date', ''))}">
   <meta property="article:section" content="{attr(type_label)}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:site" content="@peskito3">
-  <meta name="twitter:title" content="{attr(title)}">
+  <meta name="twitter:title" content="{attr(twitter_title)}">
   <meta name="twitter:description" content="{attr(description)}">
   <meta name="twitter:image" content="{attr(image)}">
+  <meta name="twitter:image:alt" content="{attr('Portada del episodio: ' + title)}">
 
   <!-- Fuentes e iconos -->
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
@@ -2133,6 +2269,8 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
   <link rel="stylesheet" href="../css/episodio.css">
 
   <!-- Datos estructurados -->
+  {json_ld(organization_ld)}
+  {json_ld(website_ld)}
   {json_ld(episode_ld)}
   {json_ld(breadcrumb_ld)}
 </head>
@@ -2148,8 +2286,8 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
     <div class="container">
       <nav class="ep-breadcrumb" aria-label="Migas de pan">
         <ol>
-          <li><a href="../index.html">Inicio</a></li>
-          <li><a href="index.html">Episodios</a></li>
+          <li><a href="/">Inicio</a></li>
+          <li><a href="/episodios/">Episodios</a></li>
           <li aria-current="page">{escape(badge)}</li>
         </ol>
       </nav>
@@ -2211,7 +2349,7 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
 {facts_social}
 {facts_telegram}
 {facts_spotify}{facts_transcript}
-            <a class="ep-facts-link ep-facts-link--soft" href="index.html">
+            <a class="ep-facts-link ep-facts-link--soft" href="/episodios/">
               Ver todos los episodios <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
             </a>
           </div>
@@ -2229,7 +2367,7 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
 
 {player_html(episode)}
 
-  <script src="../js/episode.js"></script>
+  <script src="../js/episode.js" defer></script>
 </body>
 </html>
 """
@@ -2287,7 +2425,7 @@ def build_archive_page(episodes: list[dict], latest: dict | None) -> str:
     }
 
     cta = (
-        '<a class="btn btn-primary btn-sm nav-cta" href="../index.html#episodios">'
+        '<a class="btn btn-primary btn-sm nav-cta" href="/#episodios">'
         '<i class="fa-solid fa-play" aria-hidden="true"></i> Dale al play</a>'
     )
 
@@ -2298,6 +2436,7 @@ def build_archive_page(episodes: list[dict], latest: dict | None) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Todos los episodios · Peskito y Medio</title>
   <meta name="description" content="{attr(description)}">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <meta name="author" content="Peskito y Medio">
   <meta name="theme-color" content="#0B1B2D">
   <link rel="canonical" href="{attr(url)}">
@@ -2312,11 +2451,16 @@ def build_archive_page(episodes: list[dict], latest: dict | None) -> str:
   <meta property="og:title" content="Todos los episodios · Peskito y Medio">
   <meta property="og:description" content="{attr(description)}">
   <meta property="og:url" content="{attr(url)}">
-  <meta property="og:image" content="{attr(absolute_url('img/logo-800.jpg'))}">
+  <meta property="og:image" content="{attr(absolute_url('img/og-default.jpg'))}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Peskito y Medio, tu podcast friki en español">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:site" content="@peskito3">
   <meta name="twitter:title" content="Todos los episodios · Peskito y Medio">
   <meta name="twitter:description" content="{attr(description)}">
+  <meta name="twitter:image" content="{attr(absolute_url('img/og-default.jpg'))}">
+  <meta name="twitter:image:alt" content="Peskito y Medio, tu podcast friki en español">
 
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
@@ -2338,7 +2482,7 @@ def build_archive_page(episodes: list[dict], latest: dict | None) -> str:
     <div class="container">
       <nav class="ep-breadcrumb" aria-label="Migas de pan">
         <ol>
-          <li><a href="../index.html">Inicio</a></li>
+          <li><a href="/">Inicio</a></li>
           <li aria-current="page">Episodios</li>
         </ol>
       </nav>
@@ -2349,7 +2493,7 @@ def build_archive_page(episodes: list[dict], latest: dict | None) -> str:
         <span class="eyebrow"><i class="fa-solid fa-box-archive" aria-hidden="true"></i> Archivo peskiter</span>
         <h1>Todos los <span class="marker marker--orange">episodios</span></h1>
         <p>Aquí tienes el archivo completo de Peskito y Medio: programas, especiales, colaboraciones y promos. Cada episodio tiene su ficha con sus notas, su ficha rápida y su reproductor. Elige uno y dale al play.</p>
-        <p class="archive-intro-meta"><strong>{len(episodes)}</strong> episodios publicados · del más reciente al más antiguo · <a href="../index.html#episodios">Ver solo los últimos episodios</a></p>
+        <p class="archive-intro-meta"><strong>{len(episodes)}</strong> episodios publicados · del más reciente al más antiguo · <a href="/#episodios">Ver solo los últimos episodios</a></p>
       </div>
     </section>
 
@@ -2383,7 +2527,7 @@ def build_archive_page(episodes: list[dict], latest: dict | None) -> str:
 
 {site_footer("../")}
 
-  <script src="../js/episode.js"></script>
+  <script src="../js/episode.js" defer></script>
 </body>
 </html>
 """
@@ -2395,7 +2539,7 @@ def build_home_episodes(episodes: list[dict]) -> str:
     cards = []
     usable = [item for item in ordered if item.get("slug")]
     for index, episode in enumerate(usable[:HOME_EPISODE_LIMIT]):
-        card = episode_card(episode, index, prefix="", link_prefix="episodios/")
+        card = episode_card(episode, index, prefix="", link_prefix="/episodios/")
         cards.extend("        " + line for line in card.splitlines())
     return "\n".join([HOME_EPISODES_START, *cards, "        " + HOME_EPISODES_END])
 
@@ -2424,6 +2568,17 @@ def update_podcast_series_ld(text: str, episodes: list[dict]) -> tuple[str, bool
             for episode in episodes[:PODCAST_HAS_PART_LIMIT]
             if episode.get("slug")
         ]
+        data["numberOfEpisodes"] = len(
+            [episode for episode in episodes if episode.get("slug")]
+        )
+        if episodes:
+            data["dateModified"] = max(
+                (episode.get("date", "") for episode in episodes), default=""
+            )
+        data["keywords"] = (
+            "podcast friki, series, cómics, juegos de mesa, bandas sonoras, "
+            "rol, cine, videojuegos, doramas, ciencia ficción, fantasía"
+        )
         return text[: match.start()] + json_ld(data) + text[match.end() :], True
     return text, False
 
