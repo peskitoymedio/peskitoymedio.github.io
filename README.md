@@ -53,6 +53,20 @@ La entidad `Organization` (con logo y redes) se declara en la portada y se refer
 El `slug` se guarda en `js/episodes.js`. Mientras el título no cambie, la URL se mantiene estable entre actualizaciones. Si un episodio nuevo coincide con otro slug, se añade un sufijo numérico.
 
 
+### Temas (hubs)
+
+El actualizador agrupa los episodios en siete hubs temáticos publicados en `temas/<slug>/`: bandas sonoras, juegos de mesa, Corea, videojuegos, cómics, Star Wars y trivial. Cada hub incluye una introducción propia, tres recomendaciones para empezar, la parrilla completa de episodios del tema y enlaces a los demás hubs.
+
+La definición (nombre, textos, patrones de detección y recomendaciones) vive en `HUB_SPECS`, dentro de `actualizar.py`. Para añadir o ajustar un tema se edita esa constante y se ejecuta el actualizador; las páginas de `temas/` no se editan a mano. Cada ficha de episodio enlaza automáticamente a los hubs en los que aparece y el pie de todas las páginas muestra la tira «Explora por tema».
+
+Los enlaces internos de navegación (migas, menú, tarjetas, hubs y pie) son relativos, así que el sitio se puede revisar en local con `python -m http.server` sin que salte al dominio de producción. Las URLs absolutas se reservan para canonical, Open Graph, JSON-LD y el sitemap.
+
+
+### Caché de CSS y JS
+
+El actualizador añade `?v=<hash>` a las referencias locales de `css/` y `js/` (fichas, archivo, hubs, portada y páginas del juego). El hash cambia solo cuando cambia el archivo, así que el navegador descarta la versión antigua sin necesidad de subir la versión a mano. Si se edita un CSS o un JS fuera del actualizador, basta con volver a ejecutarlo para refrescar el hash.
+
+
 ## Transcripciones
 
 Cada ficha incluye la transcripción completa del episodio en un bloque desplegable. El actualizador la integra en el HTML (para que sea indexable y accesible) y declara en el JSON-LD la URL del fichero SRT dentro de `associatedMedia.transcript`.
@@ -283,11 +297,12 @@ En Windows, `actualizar.bat` abre el mismo script con doble clic.
 ```
 index.html              Página principal
 episodios/              Una página por episodio + archivo completo (generado)
+temas/                  Hubs temáticos con sus episodios (generado)
 juegos/juegobsos/       Juego online de bandas sonoras (autocontenido: HTML, CSS y JS)
 robots.txt              Directrices para buscadores
-sitemap.xml             Mapa del sitio con la portada, el archivo y cada episodio
+sitemap.xml             Mapa del sitio con la portada, el archivo, los temas y cada episodio
 css/styles.css          Estilos, variables de diseño y adaptación a móvil
-css/episodio.css        Estilos de las fichas de episodio y del archivo
+css/episodio.css        Estilos de las fichas de episodio, del archivo y de los temas
 js/main.js              Renderizado, filtros, buscador, navegación y reproductor de la portada
 js/episode.js           Reproductor y navegación de las fichas de episodio
 js/episodes.js          Datos de los episodios (generado automáticamente)
@@ -309,7 +324,7 @@ spotify_cache.json      Mapa de títulos y enlaces públicos de Spotify
 - HTML5 semántico y CSS3 con variables, grid y flexbox.
 - JavaScript sin frameworks ni compilación.
 - Tipografías [Bangers y Outfit](https://fonts.google.com/) desde Google Fonts.
-- Iconos de [Font Awesome](https://fontawesome.com/).
+- Iconos de [Font Awesome](https://fontawesome.com/) como subset SVG local en `css/icons.css` (sin CDN).
 - GitHub Actions y GitHub Pages para la actualización y el alojamiento.
 
 ## Créditos

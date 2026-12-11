@@ -2302,6 +2302,45 @@ ul { list-style: none; }
   transition: color .15s ease, transform .15s ease;
 }
 .footer-col a:hover { color: var(--cream); transform: translateX(3px); }
+
+.footer-topics {
+  margin-top: 34px;
+  padding: 26px 0 30px;
+  border-top: 1px solid rgba(255, 246, 233, 0.12);
+}
+.footer-topics h3 {
+  margin: 0 0 14px;
+  font-family: var(--font-display);
+  font-size: 1.24rem;
+  letter-spacing: 0.04em;
+  color: var(--yellow);
+}
+.footer-topic-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.footer-topic-list a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 2px solid rgba(255, 246, 233, 0.26);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--cream);
+  transition: border-color .15s ease, color .15s ease, transform .15s ease;
+}
+.footer-topic-list a:hover {
+  border-color: var(--yellow);
+  color: var(--yellow);
+  transform: translateY(-2px);
+}
+
 .footer-bottom {
   display: flex;
   flex-wrap: wrap;

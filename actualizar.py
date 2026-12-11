@@ -62,6 +62,7 @@ SPOTIFY_SHOW_URL = "https://open.spotify.com/show/" + SPOTIFY_SHOW_ID
 SPOTIFY_OEEMBED_URL = "https://open.spotify.com/oembed"
 SPOTIFY_CACHE_FILE = ROOT / "spotify_cache.json"
 EPISODES_DIR = ROOT / "episodios"
+TEMAS_DIR = ROOT / "temas"
 GAME_BSOS_DIR = ROOT / "juegos" / "juegobsos"
 TRANSCRIPTS_DIR = ROOT / "transcripciones"
 TRANSCRIPT_MISSING_FILE = TRANSCRIPTS_DIR / "ausentes.json"
@@ -1549,6 +1550,9 @@ def build_sitemap(
         add(GAME_BSOS_URL, game_lastmod() or lastmod, "monthly", "0.7")
         if (GAME_BSOS_DIR / "ranking.html").is_file():
             add(GAME_RANKING_URL, ranking_lastmod() or lastmod, "weekly", "0.6")
+    for spec in HUB_SPECS:
+        topic_url = hub_url(spec)
+        add(topic_url, modified(hub_path(spec), topic_url), "monthly", "0.7")
     for episode in episodes:
         if not episode.get("slug"):
             continue
@@ -1725,28 +1729,80 @@ def social_title(episode: dict, limit: int = 68) -> str:
     return cut.rstrip(" .,-–—:;|")
 
 
+def asset_url(page_dir: Path, ref: str) -> str:
+    """Añade ``?v=<hash>`` a una referencia local a CSS o JS.
+
+    Evita que el navegador sirva una versión antigua cacheada tras un cambio
+    de estilos o scripts. El hash solo cambia cuando cambia el archivo.
+    """
+    if ref.startswith(("http://", "https://", "//", "data:")):
+        return ref
+    clean = ref.split("?")[0]
+    base = ROOT if clean.startswith("/") else page_dir
+    try:
+        digest = hashlib.sha1((base / clean.lstrip("/")).resolve().read_bytes()).hexdigest()[:8]
+    except OSError:
+        return ref
+    return clean + "?v=" + digest
+
+
+def stamp_static_assets(dry_run: bool = False) -> int:
+    """Versiona las referencias a CSS/JS de las páginas HTML estáticas."""
+    pattern = re.compile(
+        r'(?P<attr>href|src)="(?P<ref>(?:/|(?:\.\./)+|\./)?(?:css|js)/[^"?#]+)'
+        r'(?:\?v=[0-9a-f]+)?"'
+    )
+    updated = 0
+    for relative in (
+        "index.html",
+        "404.html",
+        "privacidad.html",
+        "juegos/juegobsos/index.html",
+        "juegos/juegobsos/ranking.html",
+    ):
+        path = ROOT / relative
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+
+        def replace(match: re.Match, page_dir: Path = path.parent) -> str:
+            return (
+                match.group("attr")
+                + '="'
+                + asset_url(page_dir, match.group("ref"))
+                + '"'
+            )
+
+        stamped = pattern.sub(replace, text)
+        if stamped != text and write_if_changed(path, stamped, dry_run):
+            updated += 1
+    return updated
+
+
 def site_header(prefix: str, cta_html: str, active: str = "") -> str:
+    home = prefix or "./"
+
     def nav_link(label: str, href: str, key: str) -> str:
         current = ' class="is-active" aria-current="page"' if key == active else ""
-        return f'<a href="{href}"{current}>{label}</a>'
+        return f'<a href="{prefix}{href}"{current}>{label}</a>'
 
     nav_links = "\n".join(
         "        " + nav_link(label, href, key)
         for label, href, key in (
-            ("El podcast", "/#sobre", "podcast"),
-            ("Presentación", "/#presentacion", "presentacion"),
-            ("Últimos episodios", "/#episodios", "ultimos"),
-            ("Todos los episodios", "/episodios/", "todos"),
-            ("Equipo", "/#equipo", "equipo"),
-            ("Reconocimientos", "/#reconocimientos", "reconocimientos"),
-            ("Juego BSOs", "/juegos/juegobsos/", "juego"),
-            ("Escúchanos", "/#escuchanos", "escuchanos"),
+            ("El podcast", "#sobre", "podcast"),
+            ("Presentación", "#presentacion", "presentacion"),
+            ("Últimos episodios", "#episodios", "ultimos"),
+            ("Todos los episodios", "episodios/", "todos"),
+            ("Equipo", "#equipo", "equipo"),
+            ("Reconocimientos", "#reconocimientos", "reconocimientos"),
+            ("Juego BSOs", "juegos/juegobsos/", "juego"),
+            ("Escúchanos", "#escuchanos", "escuchanos"),
         )
     )
 
     return f"""  <header class="site-header" id="site-header">
     <div class="container nav-inner">
-      <a class="brand" href="/" aria-label="Peskito y Medio, ir al inicio">
+      <a class="brand" href="{home}" aria-label="Peskito y Medio, ir al inicio">
         <span class="brand-badge"><img src="{prefix}img/logo-badge.webp" alt="Logo de Peskito y Medio" width="46" height="46"></span>
         <span class="brand-text">
           <span class="brand-name">Peskito</span>
@@ -1769,10 +1825,11 @@ def site_header(prefix: str, cta_html: str, active: str = "") -> str:
 
 def site_footer(prefix: str) -> str:
     year = str(date.today().year)
+    home = prefix or "./"
     return f"""  <footer class="site-footer">
     <div class="container footer-grid">
       <div class="footer-brand">
-        <a class="brand brand--footer" href="/" aria-label="Peskito y Medio, ir al inicio">
+        <a class="brand brand--footer" href="{home}" aria-label="Peskito y Medio, ir al inicio">
           <span class="brand-badge"><img src="{prefix}img/logo-badge.webp" alt="Logo de Peskito y Medio" width="46" height="46"></span>
           <span class="brand-text">
             <span class="brand-name">Peskito</span>
@@ -1792,13 +1849,13 @@ def site_footer(prefix: str) -> str:
 
       <div class="footer-col">
         <h3>Explora</h3>
-        <a href="/#sobre">El podcast</a>
-        <a href="/#presentacion">Presentación</a>
-        <a href="/episodios/">Todos los episodios</a>
-        <a href="/#equipo">Equipo</a>
-        <a href="/#reconocimientos">Reconocimientos</a>
-        <a href="/juegos/juegobsos/">Juego BSOs</a>
-        <a href="/#escuchanos">Escúchanos</a>
+        <a href="{prefix}#sobre">El podcast</a>
+        <a href="{prefix}#presentacion">Presentación</a>
+        <a href="{prefix}episodios/">Todos los episodios</a>
+        <a href="{prefix}#equipo">Equipo</a>
+        <a href="{prefix}#reconocimientos">Reconocimientos</a>
+        <a href="{prefix}juegos/juegobsos/">Juego BSOs</a>
+        <a href="{prefix}#escuchanos">Escúchanos</a>
       </div>
 
       <div class="footer-col">
@@ -1819,16 +1876,18 @@ def site_footer(prefix: str) -> str:
       </div>
     </div>
 
+{hub_footer_topics(prefix)}
+
     <div class="container footer-bottom">
       <p>© <span id="year">{year}</span> Peskito y Medio · Tu Podcast Friki. Hecho con ukelele, risas y mucho cariño.</p>
-      <p class="footer-credits">Datos y portadas: <a href="https://www.ivoox.com/podcast-peskito-medio-tu-podcast-friki_sq_f1661614_1.html" target="_blank" rel="noopener">iVoox</a> · Web estática hecha por un peskito. · <a href="/privacidad.html">Política de privacidad</a></p>
+      <p class="footer-credits">Datos y portadas: <a href="https://www.ivoox.com/podcast-peskito-medio-tu-podcast-friki_sq_f1661614_1.html" target="_blank" rel="noopener">iVoox</a> · Web estática hecha por un peskito. · <a href="{prefix}privacidad.html">Política de privacidad</a></p>
     </div>
   </footer>"""
 
 
 def topbar(prefix: str, latest: dict | None, current: bool = False) -> str:
     if current:
-        link = "/#episodios"
+        link = prefix + "#episodios"
         label = "Peskito y Medio"
         detail = "Tu podcast friki"
     elif latest:
@@ -1836,7 +1895,7 @@ def topbar(prefix: str, latest: dict | None, current: bool = False) -> str:
         label = "Último programa:"
         detail = episode_badge(latest) + " · " + short_title(latest)
     else:
-        link = "/#episodios"
+        link = prefix + "#episodios"
         label = "Peskito y Medio"
         detail = "Tu podcast friki"
 
@@ -1895,6 +1954,7 @@ def episode_card(
     with_search_text: bool = False,
     prefix: str = "../",
     link_prefix: str = "",
+    note: str = "",
 ) -> str:
     title = escape(episode.get("title", ""), quote=True)
     link = link_prefix + episode["slug"] + ".html"
@@ -1902,6 +1962,9 @@ def episode_card(
     type_name = episode.get("type", "programa")
     type_label = TYPE_LABEL.get(type_name, "Episodio")
     image = cover_source(episode, prefix)
+    pick_note = ""
+    if note:
+        pick_note = '\n          <p class="ep-pick">' + escape(note) + "</p>"
     search_text = ""
     if with_search_text:
         search_text = (
@@ -1921,7 +1984,7 @@ def episode_card(
           <div class="ep-meta">
             <span class="ep-type ep-type--{attr(type_name)}">{escape(type_label)}</span>
             <time datetime="{attr(episode.get('date', ''))}">{escape(format_date_es(episode.get('date', '')))}</time>
-          </div>
+          </div>{pick_note}
           <h3 class="ep-title"><a class="ep-title-link" href="{link}">{escape(episode.get('title', ''))}</a></h3>
           <p class="ep-desc">{escape(episode.get('desc', ''))}</p>{search_text}
           <a class="ep-link" href="{link}">Ver el episodio <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
@@ -2128,6 +2191,7 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
     }
 
     notes = episode.get("descHtml") or "<p>" + escape(episode.get("desc", "")) + "</p>"
+    topics_html = episode_topics_html(episode)
     spotify_notes_cta = ""
     if spotify_url:
         spotify_notes_cta = (
@@ -2190,7 +2254,7 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
             <span class="section-kicker">Sigue escuchando</span>
             <h2 id="related-title">Más <span class="marker marker--orange">Peskito</span></h2>
           </div>
-          <a class="btn btn-ghost" href="/episodios/">Ver todo el archivo <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          <a class="btn btn-ghost" href="../episodios/">Ver todo el archivo <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
         </div>
         <div class="episode-grid">
 {cards}
@@ -2272,9 +2336,9 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
   <meta name="twitter:image:alt" content="{attr('Portada del episodio: ' + title)}">
 
   <!-- Fuentes e iconos -->
-  <link rel="stylesheet" href="../css/icons.css">
-  <link rel="stylesheet" href="../css/styles.css">
-  <link rel="stylesheet" href="../css/episodio.css">
+  <link rel="stylesheet" href="{asset_url(EPISODES_DIR, '../css/icons.css')}">
+  <link rel="stylesheet" href="{asset_url(EPISODES_DIR, '../css/styles.css')}">
+  <link rel="stylesheet" href="{asset_url(EPISODES_DIR, '../css/episodio.css')}">
 
   <!-- Datos estructurados -->
   {json_ld(organization_ld)}
@@ -2294,8 +2358,8 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
     <div class="container">
       <nav class="ep-breadcrumb" aria-label="Migas de pan">
         <ol>
-          <li><a href="/">Inicio</a></li>
-          <li><a href="/episodios/">Episodios</a></li>
+          <li><a href="../">Inicio</a></li>
+          <li><a href="../episodios/">Episodios</a></li>
           <li aria-current="page">{escape(badge)}</li>
         </ol>
       </nav>
@@ -2340,6 +2404,7 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
             {notes}
           </div>
           {notes_cta}
+{topics_html}
         </article>
 
         <aside class="ep-sidebar reveal{' ep-sidebar--chapters' if chapters else ''}" aria-label="Información del episodio">
@@ -2357,7 +2422,7 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
 {facts_social}
 {facts_telegram}
 {facts_spotify}{facts_transcript}
-            <a class="ep-facts-link ep-facts-link--soft" href="/episodios/">
+            <a class="ep-facts-link ep-facts-link--soft" href="../episodios/">
               Ver todos los episodios <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
             </a>
           </div>
@@ -2375,7 +2440,7 @@ def build_episode_page(episode: dict, episodes: list[dict], latest: dict | None,
 
 {player_html(episode)}
 
-  <script src="../js/episode.js" defer></script>
+  <script src="{asset_url(EPISODES_DIR, '../js/episode.js')}" defer></script>
 </body>
 </html>
 """
@@ -2433,7 +2498,7 @@ def build_archive_page(episodes: list[dict], latest: dict | None) -> str:
     }
 
     cta = (
-        '<a class="btn btn-primary btn-sm nav-cta" href="/#episodios">'
+        '<a class="btn btn-primary btn-sm nav-cta" href="../#episodios">'
         '<i class="fa-solid fa-play" aria-hidden="true"></i> Dale al play</a>'
     )
 
@@ -2470,9 +2535,9 @@ def build_archive_page(episodes: list[dict], latest: dict | None) -> str:
   <meta name="twitter:image" content="{attr(absolute_url('img/og-default.jpg'))}">
   <meta name="twitter:image:alt" content="Peskito y Medio, tu podcast friki en español">
 
-  <link rel="stylesheet" href="../css/icons.css">
-  <link rel="stylesheet" href="../css/styles.css">
-  <link rel="stylesheet" href="../css/episodio.css">
+  <link rel="stylesheet" href="{asset_url(EPISODES_DIR, '../css/icons.css')}">
+  <link rel="stylesheet" href="{asset_url(EPISODES_DIR, '../css/styles.css')}">
+  <link rel="stylesheet" href="{asset_url(EPISODES_DIR, '../css/episodio.css')}">
 
   {json_ld(collection_ld)}
   {json_ld(breadcrumb_ld)}
@@ -2489,7 +2554,7 @@ def build_archive_page(episodes: list[dict], latest: dict | None) -> str:
     <div class="container">
       <nav class="ep-breadcrumb" aria-label="Migas de pan">
         <ol>
-          <li><a href="/">Inicio</a></li>
+          <li><a href="../">Inicio</a></li>
           <li aria-current="page">Episodios</li>
         </ol>
       </nav>
@@ -2500,7 +2565,7 @@ def build_archive_page(episodes: list[dict], latest: dict | None) -> str:
         <span class="eyebrow"><i class="fa-solid fa-box-archive" aria-hidden="true"></i> Archivo peskiter</span>
         <h1>Todos los <span class="marker marker--orange">episodios</span></h1>
         <p>Aquí tienes el archivo completo de Peskito y Medio: programas, especiales, colaboraciones y promos. Cada episodio tiene su ficha con sus notas, su ficha rápida y su reproductor. Elige uno y dale al play.</p>
-        <p class="archive-intro-meta"><strong>{len(episodes)}</strong> episodios publicados · del más reciente al más antiguo · <a href="/#episodios">Ver solo los últimos episodios</a></p>
+        <p class="archive-intro-meta"><strong>{len(episodes)}</strong> episodios publicados · del más reciente al más antiguo · <a href="../#episodios">Ver solo los últimos episodios</a></p>
       </div>
     </section>
 
@@ -2534,7 +2599,720 @@ def build_archive_page(episodes: list[dict], latest: dict | None) -> str:
 
 {site_footer("../")}
 
-  <script src="../js/episode.js" defer></script>
+  <script src="{asset_url(EPISODES_DIR, '../js/episode.js')}" defer></script>
+</body>
+</html>
+"""
+
+
+# ---------------------------------------------------------------------------
+# Temas (hubs)
+# ---------------------------------------------------------------------------
+
+HUB_SPECS = [
+    {
+        "slug": "bandas-sonoras",
+        "name": "Bandas sonoras",
+        "h1": "Bandas sonoras",
+        "h1_html": 'Bandas <span class="marker marker--orange">sonoras</span>',
+        "icon": "fa-music",
+        "accent": "#F07000",
+        "description": (
+            "Episodios de Peskito y Medio sobre bandas sonoras: John Williams, "
+            "Hans Zimmer, música de cine y videojuegos, Oscars y concursos de BSOs."
+        ),
+        "intro": [
+            "La música es uno de los pilares de Peskito y Medio. En cada programa "
+            "Malcolm y compañía abren el atril para hablar de compositores, temas y "
+            "momentos que hacen que una escena funcione: desde el John Williams más "
+            "épico hasta las melodías de videojuegos que se han ganado un hueco en la "
+            "historia del cine. Aquí encontrarás monográficos, concursos como «¿Oscar, "
+            "sí o no?» o «Secuelas Pipongueras», repasos a las carreras de Hans Zimmer, "
+            "Jerry Goldsmith, Michael Giacchino o Alan Silvestri, y debates sobre si una "
+            "canción original puede arruinar o salvar una película.",
+            "Si te gusta escuchar una banda sonora con auriculares y adivinar en qué "
+            "película suena cada compás, este es tu tema. También puedes poner a prueba "
+            "tu oído con el juego de bandas sonoras del podcast.",
+        ],
+        "patterns": [
+            r"\bbso(?:s)?\b",
+            r"bandas? sonoras?",
+            r"bandasoner",
+            r"john williams",
+            r"hans zimmer",
+            r"morricone",
+            r"silvestri",
+            r"giacchino",
+            r"goldsmith",
+            r"lin-manuel",
+            r"m[uú]sica de (?:cine|pel[ií]culas)",
+            r"m[uú]sica cl[aá]sica en el cine",
+        ],
+        "scope": "title",
+        "picks": [
+            (
+                "pym-54-entre-dos-finales-la-musica-de-john-williams-bsos-compito-conmigo",
+                "Monográfico sobre la música de John Williams.",
+            ),
+            (
+                "pym-56-xiv-jornadas-de-juegos-de-mesa-queremos-jugar-melo-movie-bandas-sonoras-de-juegos",
+                "Bandas sonoras de videojuegos, con Melo Movie de fondo.",
+            ),
+            (
+                "pym-5-hora-de-peskitos-nobuta-wo-produce-gyoza-bsos-oscars-si-o-no-la-forma-del-agua",
+                "El clásico «¿Oscar, sí o no?» de los primeros programas.",
+            ),
+        ],
+        "game_link": ("Jugar al juego de BSOs", "juegos/juegobsos/"),
+    },
+    {
+        "slug": "juegos-de-mesa",
+        "name": "Juegos de mesa",
+        "h1": "Juegos de mesa y rol",
+        "h1_html": 'Juegos de <span class="marker marker--teal">mesa y rol</span>',
+        "icon": "fa-dice",
+        "accent": "#3DB9C0",
+        "description": (
+            "Episodios sobre juegos de mesa y rol en Peskito y Medio: mansiones, "
+            "festivales, jornadas y recomendaciones lúdicas para todos los públicos."
+        ),
+        "intro": [
+            "Phoebe y el resto del equipo tienen una mesa camilla siempre preparada. En "
+            "este tema reunimos los episodios en los que los juegos de mesa y de rol son "
+            "protagonistas: desde clásicos como Mansiones de la Locura, Lords of Xidit o "
+            "Rising for the Throne hasta las novedades que se prueban en el Festival "
+            "Internacional de Juegos de Córdoba y en las Jornadas «¡Queremos Jugar!». "
+            "También hay hueco para los juegos perrunos, los familiares y esas partidas "
+            "que acaban en discusión amistosa.",
+            "Cada recomendación viene con su explicación, su contexto y, a menudo, alguna "
+            "anécdota de sobremesa. Si estás buscando el próximo juego para tu grupo, o si "
+            "simplemente te gusta escuchar cómo se explica un reglamento sin que se pierda "
+            "nadie, empieza por aquí.",
+        ],
+        "patterns": [
+            r"juegos? de mesa",
+            r"juegos? de rol",
+            r"jornadas de juegos",
+            r"festival (?:internacional|int\.) de juegos",
+            r"juego de tutanitos",
+            r"mansiones de la locura",
+            r"rising for the throne",
+            r"lords of xidit",
+            r"everdell",
+            r"dragon castle",
+            r"hanamikoji",
+            r"dice flick",
+            r"the resistance",
+            r"rock hard 1977",
+            r"axia",
+            r"slayer combo",
+            r"forever home",
+            r"dog park",
+            r"manchas\b",
+            r"dog lover",
+            r"yokai pagoda",
+            r"la batalla de hoth",
+            r"zenith\b",
+            r"el bosque de los susurros",
+            r"draftosaurus",
+            r"wavelength",
+        ],
+        "scope": "both",
+        "picks": [
+            (
+                "pym-63-pikmin-bloom-festival-int-de-juegos-de-mesa-cordoba-2026-axia-slayer-combo-bsos",
+                "Festival Internacional de Juegos de Córdoba 2026.",
+            ),
+            (
+                "pym-1-todo-es-especial-hoy-veneno-inc-mansiones-de-la-locura-elantris",
+                "El primer programa: Mansiones de la Locura.",
+            ),
+            (
+                "pym-56-xiv-jornadas-de-juegos-de-mesa-queremos-jugar-melo-movie-bandas-sonoras-de-juegos",
+                "XIV Jornadas «¡Queremos Jugar!».",
+            ),
+        ],
+    },
+    {
+        "slug": "corea",
+        "name": "Corea",
+        "h1": "Corea: doramas, K-pop y comida",
+        "h1_html": 'Corea: <span class="marker marker--yellow">doramas</span>, K-pop y comida',
+        "icon": "fa-bowl-rice",
+        "accent": "#FFC531",
+        "description": (
+            "Doramas, K-pop, cine y cocina coreana en Peskito y Medio: episodios con "
+            "recomendaciones de series, películas y platos de Corea del Sur."
+        ),
+        "intro": [
+            "Las Noona Sisters tienen un rincón fijo en Peskito y Medio. Aquí reunimos "
+            "los episodios en los que Corea del Sur se cuela en el menú: doramas como "
+            "«Boys Over Flowers», «It's Okay to Not Be Okay», «Navillera», «Las células "
+            "de Yumi» o «Melo Movie»; películas como «Walking to Busan»; y una despensa "
+            "que va del kimchi al tteokbokki, el jajangmyeon, el samgyeopsal o el pollo "
+            "coreano. También hay espacio para el K-pop, los webtoons y las adaptaciones "
+            "que saltan del cómic a la pantalla.",
+            "No hace falta saber coreano para entrar: basta con tener hambre de historias "
+            "(y de comida). Cada episodio trae su recomendación explicada y su contexto, "
+            "con ese punto de entusiasmo que caracteriza a Joy y Mildre cuando algo les "
+            "gusta de verdad.",
+        ],
+        "patterns": [
+            r"corea|corean[oa]s?",
+            r"\bk-?drama\b",
+            r"k-?pop",
+            r"se[uú]l",
+            r"kimchi",
+            r"tteokbokki",
+            r"jajangmyeon",
+            r"samgyeopsal",
+            r"bulgogi",
+            r"danmuji",
+            r"japchae",
+            r"bingsu",
+            r"bibimbap",
+            r"pollo coreano",
+            r"boys over flowers",
+            r"my first first love",
+            r"it'?s okay to not be okay",
+            r"when the weather is fine",
+            r"thirty-nine",
+            r"navillera",
+            r"atypical family",
+            r"c[eé]lulas de yumi",
+            r"melo movie",
+            r"de se[uú]l al cielo",
+            r"extraordinary you",
+            r"hotel del luna",
+            r"el juego de la muerte",
+            r"anomal[ií]as",
+            r"love is for the dogs",
+            r"emperador goblin",
+            r"walking to busan",
+        ],
+        "scope": "both",
+        "picks": [
+            (
+                "pym-3-lisa-hoy-es-tu-cumple-boys-over-flowers-kimchi-geralt-de-rivia-comics-de-regreso-al",
+                "Boys Over Flowers, kimchi y el primer viaje a Corea.",
+            ),
+            (
+                "pym-19-la-peskita-caballero-spiderlight-it-s-okay-to-not-be-okay-bsos-duelo-de-leyendas",
+                "It's Okay to Not Be Okay y duelo de leyendas.",
+            ),
+            (
+                "pym-61-el-imperio-del-silencio-las-celulas-de-yumi-bsos-pelis-de-videojuegos",
+                "Las células de Yumi, la novela coreana del momento.",
+            ),
+        ],
+    },
+    {
+        "slug": "videojuegos",
+        "name": "Videojuegos",
+        "h1": "Videojuegos para jugones",
+        "h1_html": 'Videojuegos <span class="marker marker--teal">para jugones</span>',
+        "icon": "fa-gamepad",
+        "accent": "#7FA83A",
+        "description": (
+            "Episodios de Peskito y Medio sobre videojuegos: indie, consolas, BSOs de "
+            "juegos y especiales temáticos para jugones."
+        ),
+        "intro": [
+            "De la Game Boy al PC, de los indies a las grandes franquicias. En este tema "
+            "reunimos los episodios de Peskito y Medio en los que los videojuegos son los "
+            "protagonistas: recomendaciones de títulos como Owlboy, Dave the Diver, Dredge, "
+            "Punch Club, Absolum o Snufkin; especiales monográficos sobre videojuegos; y "
+            "esos programas temáticos en los que los juegos se cuelan en cada sección. "
+            "También hay hueco para las bandas sonoras de videojuegos, los juegos de rol de "
+            "Star Wars y las conversaciones sobre por qué un píxel bien puesto puede "
+            "emocionar más que un presupuesto de doscientos millones.",
+            "Si eres de los que leen los créditos hasta el final y guardan la caja de su "
+            "juego favorito, este es tu rincón.",
+        ],
+        "patterns": [
+            r"videojuegos?",
+            r"pikmin",
+            r"zelda",
+            r"mario",
+            r"pok[eé]mon",
+            r"owlboy",
+            r"dave the diver",
+            r"dredge",
+            r"hollow knight",
+            r"punch club",
+            r"jedi fallen order",
+            r"dragon mania legends",
+            r"absolum",
+            r"snufkin",
+            r"the wild at heart",
+            r"galaxy pass",
+            r"nintendo",
+            r"playstation",
+            r"xbox",
+            r"steam",
+            r"game boy",
+            r"arcade",
+            r"stardew valley",
+            r"mass effect",
+            r"myst\b",
+            r"rogue legacy",
+        ],
+        "scope": "both",
+        "picks": [
+            (
+                "pym-48-tuta-tutanitos-especial-videojuegos",
+                "Especial monográfico sobre videojuegos.",
+            ),
+            (
+                "pym-50-de-nada-kung-fu-contra-los-7-vampiros-de-oro-hija-de-la-frontera-dave-the-diver",
+                "Dave the Diver y Kung Fu contra los 7 vampiros de oro.",
+            ),
+            (
+                "pym-34-peskiraemon-jedi-fallen-order-dice-flick-hanamikoji-promesa-de-sangre-bsos-marvel",
+                "Jedi Fallen Order, Dice Flick y Hanamikoji.",
+            ),
+        ],
+    },
+    {
+        "slug": "comics",
+        "name": "Cómics",
+        "h1": "Cómics, mangas y webtoons",
+        "h1_html": 'Cómics, mangas y <span class="marker marker--orange">webtoons</span>',
+        "icon": "fa-book-open",
+        "accent": "#D9452E",
+        "description": (
+            "Cómics, mangas, webtoons y novelas gráficas en Peskito y Medio: "
+            "recomendaciones de Marvel, Panini, Mortadelo y cómic europeo."
+        ),
+        "intro": [
+            "Del tebeo de kiosco a la novela gráfica de autor. Aquí reunimos los episodios "
+            "en los que el cómic se convierte en el centro de la conversación: superhéroes "
+            "de Marvel y DC, clásicos como Mortadelo, cómic italiano, manga, webtoons y esas "
+            "obras que llegan desde Corea y Japón con una fuerza enorme. Pasan por aquí "
+            "«Patrulla-X: La maldición de los mutantes», «La bruja escarlata», «Molly Wind. "
+            "Bibliotecarias a caballo» y muchos otros títulos que el equipo recomienda con "
+            "todo el entusiasmo del mundo.",
+            "Si estás empezando, no te preocupes: no hace falta conocer la continuidad "
+            "entera para disfrutar de una buena historia. Estas charlas están pensadas para "
+            "quien quiere descubrir qué leer después, con explicaciones claras, sin spoilers "
+            "innecesarios y con algún que otro debate sobre adaptaciones.",
+        ],
+        "patterns": [
+            r"\bc[oó]mics?\b",
+            r"tebeos?",
+            r"webtoons?",
+            r"mangas?",
+            r"novelas? gr[aá]ficas?",
+            r"vi[nñ]etas?",
+            r"mortadelo",
+            r"bruja escarlata",
+            r"patrulla-x",
+            r"panini comics",
+        ],
+        "scope": "both",
+        "picks": [
+            (
+                "pym-58-molly-wind-bibliotecarias-a-caballo-festival-internacional-de-juegos-de-cordoba",
+                "Molly Wind, el cómic que recomendó Mildre.",
+            ),
+            (
+                "pym-52-peskito-y-miedo-especial-jawelin",
+                "Patrulla-X: La maldición de los mutantes.",
+            ),
+            (
+                "pym-1-todo-es-especial-hoy-veneno-inc-mansiones-de-la-locura-elantris",
+                "Veneno INC., el cómic del primer episodio.",
+            ),
+        ],
+    },
+    {
+        "slug": "star-wars",
+        "name": "Star Wars",
+        "h1": "Star Wars de principio a fin",
+        "h1_html": 'Star Wars <span class="marker marker--yellow">de principio a fin</span>',
+        "icon": "fa-star",
+        "accent": "#FFC531",
+        "description": (
+            "Episodios de Peskito y Medio sobre Star Wars: películas, series, libros, "
+            "droides y especiales con y sin spoilers."
+        ),
+        "intro": [
+            "Hace mucho tiempo, en un podcast muy cercano… Seidon McFly es el gran valedor "
+            "de la galaxia en Peskito y Medio, y en este tema reunimos todos los episodios "
+            "en los que Star Wars ocupa un lugar destacado. Hay especiales sobre la trilogía "
+            "de secuelas, charlas sobre «The Mandalorian», «Star Wars Rebels», «The Clone "
+            "Wars» o «Tales of the Jedi», repasos a los droides del universo expandido y "
+            "debates sobre libros y cómics que amplían la saga. También encontrarás "
+            "programas temáticos —robots, espacio, mitología— en los que la Fuerza aparece "
+            "de forma inesperada.",
+            "Tanto si eres de los que discuten sobre el orden de visionado como si acabas de "
+            "llegar a la galaxia, aquí hay material para rato. Y sí, hay opiniones muy "
+            "personales sobre el Episodio IX: avisados quedáis.",
+        ],
+        "patterns": [
+            r"star wars",
+            r"\bjedi\b",
+            r"\bsith\b",
+            r"mandalorian[oa]?",
+            r"clone wars",
+            r"skywalker",
+            r"\brebels\b",
+            r"\bandor\b",
+            r"remesa mala",
+            r"the bad batch",
+            r"alta rep[uú]blica",
+            r"droides? de star wars",
+        ],
+        "scope": "both",
+        "exclude_slugs": [r"trivial-la-magia-del-musical", r"pym-58-"],
+        "picks": [
+            (
+                "pym-11-2-vive-y-se-feliz-star-wars-special-con-spoilers-episodio-ix",
+                "Especial del Episodio IX con spoilers.",
+            ),
+            (
+                "pym-21-eran-4-5-y-6-star-wars-rebels-when-the-weather-is-fine-owlboy-bsos-secuelas",
+                "Star Wars Rebels y el regreso de las Noona Sisters.",
+            ),
+            (
+                "pym-47-peskinger-z-especial-robots",
+                "Droides de Star Wars y robots de todo tipo.",
+            ),
+        ],
+    },
+    {
+        "slug": "trivial",
+        "name": "Trivial",
+        "h1": "Trivial y concursos",
+        "h1_html": 'Trivial y <span class="marker marker--teal">concursos</span>',
+        "icon": "fa-circle-question",
+        "accent": "#3DB9C0",
+        "description": (
+            "Trivial, concursos y especiales de preguntas de Peskito y Medio: de los "
+            "juguetes de nuestra infancia a Ghibli, Pixar o los musicales."
+        ),
+        "intro": [
+            "Malcolm es el maestro de ceremonias de los concursos de Peskito y Medio, y "
+            "aquí reunimos las citas en las que las preguntas mandan. Hay especiales sobre "
+            "los juguetes y los dibujos animados de nuestra infancia, viajes en el tiempo y "
+            "programas de televisión, además de las colaboraciones en las que el equipo se "
+            "enfrenta a un trivial de Ghibli, de Pixar o de los musicales.",
+            "Son episodios ideales para jugar en casa: pausa, responde, comprueba y discute "
+            "con quien tengas al lado. También sirven para recordar esos detalles de la "
+            "cultura pop que creíamos olvidados. Si te gusta acertar antes que nadie (o "
+            "reírte de tus propios fallos), este tema es una mina. Y si tienes una idea para "
+            "un trivial futuro, ya sabes dónde encontrarnos.",
+        ],
+        "patterns": [r"trivial"],
+        "scope": "both",
+        "picks": [
+            (
+                "trivial-la-magia-del-musical",
+                "Trivial sobre musicales en colaboración.",
+            ),
+            (
+                "26-estudio-ghibli-el-trivial-ghibli-el-sueno-de-miyazaki",
+                "El trivial de Ghibli, con Miyazaki de fondo.",
+            ),
+            (
+                "iniciativa-pixar-27-el-trivial",
+                "El trivial de Pixar de la Iniciativa Pixar.",
+            ),
+        ],
+    },
+]
+
+
+def hub_url(spec: dict) -> str:
+    return SITE_URL + "temas/" + spec["slug"] + "/"
+
+
+def hub_path(spec: dict) -> Path:
+    return TEMAS_DIR / spec["slug"] / "index.html"
+
+
+def _hub_matches(spec: dict, episode: dict) -> bool:
+    if episode.get("type") == "promo" or not episode.get("slug"):
+        return False
+    slug = episode["slug"]
+    if any(re.search(pattern, slug, re.IGNORECASE) for pattern in spec.get("exclude_slugs", [])):
+        return False
+    title = episode.get("title", "")
+    if spec.get("scope") == "title":
+        haystack = title
+    else:
+        haystack = title + " " + plain_text_html(
+            episode.get("descHtml") or episode.get("desc", "")
+        )
+    return bool(re.search("|".join(spec["patterns"]), haystack, re.IGNORECASE))
+
+
+def hub_members(spec: dict, episodes: list[dict]) -> list[dict]:
+    return [episode for episode in episodes if _hub_matches(spec, episode)]
+
+
+def episode_hubs(episode: dict) -> list[dict]:
+    return [spec for spec in HUB_SPECS if _hub_matches(spec, episode)]
+
+
+def hub_footer_topics(prefix: str = "") -> str:
+    items = "\n".join(
+        '        <li><a href="'
+        + attr(prefix + "temas/" + spec["slug"] + "/")
+        + '"><i class="fa-solid '
+        + attr(spec["icon"])
+        + '" aria-hidden="true"></i>'
+        + escape(spec["name"])
+        + "</a></li>"
+        for spec in HUB_SPECS
+    )
+    return f"""    <nav class="container footer-topics" aria-labelledby="footer-topics-title">
+      <h3 id="footer-topics-title">Explora por tema</h3>
+      <ul class="footer-topic-list">
+{items}
+      </ul>
+    </nav>"""
+
+
+def episode_topics_html(episode: dict) -> str:
+    hubs = episode_hubs(episode)
+    if not hubs:
+        return ""
+    items = "\n".join(
+        '            <li><a href="'
+        + attr("../temas/" + spec["slug"] + "/")
+        + '"><i class="fa-solid '
+        + attr(spec["icon"])
+        + '" aria-hidden="true"></i> '
+        + escape(spec["name"])
+        + "</a></li>"
+        for spec in hubs
+    )
+    return f"""          <div class="ep-topics">
+            <h3>{"Más sobre este tema" if len(hubs) == 1 else "Más sobre estos temas"}</h3>
+            <ul class="ep-topics-list">
+{items}
+            </ul>
+          </div>"""
+
+
+def build_hub_page(spec: dict, members: list[dict], latest: dict | None) -> str:
+    url = hub_url(spec)
+    prefix = "../../"
+    title_tag = spec["h1"] + " · Peskito y Medio"
+    description = spec["description"]
+    intro_html = "\n".join(
+        "          <p>" + escape(paragraph) + "</p>" for paragraph in spec["intro"]
+    )
+    cards = "\n".join(
+        episode_card(
+            episode, index, prefix=prefix, link_prefix=prefix + "episodios/"
+        )
+        for index, episode in enumerate(members)
+    )
+
+    by_slug = {episode["slug"]: episode for episode in members}
+    pick_cards = []
+    for slug, note in spec["picks"]:
+        picked = by_slug.get(slug)
+        if picked:
+            pick_cards.append(
+                episode_card(
+                    picked,
+                    len(pick_cards),
+                    prefix=prefix,
+                    link_prefix=prefix + "episodios/",
+                    note=note,
+                )
+            )
+    picks_grid = "\n".join(pick_cards)
+    picks_html = ""
+    if pick_cards:
+        picks_html = f"""    <section class="hub-picks" aria-labelledby="hub-picks-title">
+      <div class="container">
+        <div class="hub-section-head">
+          <span class="section-kicker">Por dónde empezar</span>
+          <h2 id="hub-picks-title">Tres <span class="marker marker--orange">puertas</span> de entrada</h2>
+        </div>
+        <div class="episode-grid">
+{picks_grid}
+        </div>
+      </div>
+    </section>
+"""
+
+    game_html = ""
+    if spec.get("game_link"):
+        label, game_path = spec["game_link"]
+        game_html = f"""    <section class="hub-game" aria-labelledby="hub-game-title">
+      <div class="container">
+        <div class="hub-game-card">
+          <div>
+            <span class="section-kicker">Minijuego</span>
+            <h2 id="hub-game-title">{escape(label)}</h2>
+            <p>Demuestra cuánto sabes de música de cine y compite por el podio del ranking.</p>
+          </div>
+          <a class="btn btn-primary" href="{attr(prefix + game_path)}">{escape(label)} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        </div>
+      </div>
+    </section>
+"""
+
+    others = "\n".join(
+        '          <li><a href="'
+        + attr("../" + other["slug"] + "/")
+        + '"><i class="fa-solid '
+        + attr(other["icon"])
+        + '" aria-hidden="true"></i> '
+        + escape(other["name"])
+        + "</a></li>"
+        for other in HUB_SPECS
+        if other["slug"] != spec["slug"]
+    )
+
+    collection_ld = {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "@id": url + "#topic",
+        "url": url,
+        "name": spec["h1"],
+        "description": description,
+        "inLanguage": "es-ES",
+        "isPartOf": {
+            "@type": "WebSite",
+            "@id": SITE_URL + "#website",
+            "name": "Peskito y Medio",
+            "url": SITE_URL,
+        },
+        "mainEntity": {
+            "@type": "ItemList",
+            "name": "Episodios sobre " + spec["name"],
+            "numberOfItems": len(members),
+            "itemListOrder": "https://schema.org/ItemListOrderDescending",
+            "itemListElement": [
+                archive_list_item(position, episode)
+                for position, episode in enumerate(members, start=1)
+            ],
+        },
+    }
+    breadcrumb_ld = {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Inicio", "item": SITE_URL},
+            {"@type": "ListItem", "position": 2, "name": spec["name"], "item": url},
+        ],
+    }
+
+    cta = (
+        '<a class="btn btn-primary btn-sm nav-cta" href="' + prefix + 'episodios/">'
+        '<i class="fa-solid fa-play" aria-hidden="true"></i> Ver episodios</a>'
+    )
+
+    return f"""<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{escape(title_tag)}</title>
+  <meta name="description" content="{attr(description)}">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <meta name="author" content="Peskito y Medio">
+  <meta name="theme-color" content="#0B1B2D">
+  <link rel="canonical" href="{attr(url)}">
+  <link rel="icon" type="image/png" href="../../img/favicon.png">
+  <link rel="apple-touch-icon" href="../../img/apple-touch-icon.png">
+  <link rel="sitemap" type="application/xml" title="Sitemap" href="../../sitemap.xml">
+  <link rel="alternate" type="application/rss+xml" title="Peskito y Medio · RSS" href="https://feeds.feedburner.com/PeskitoYMedio">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:site_name" content="Peskito y Medio">
+  <meta property="og:title" content="{attr(title_tag)}">
+  <meta property="og:description" content="{attr(description)}">
+  <meta property="og:url" content="{attr(url)}">
+  <meta property="og:image" content="{attr(absolute_url('img/og-default.jpg'))}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{attr('Peskito y Medio · ' + spec['name'])}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@peskito3">
+  <meta name="twitter:title" content="{attr(title_tag)}">
+  <meta name="twitter:description" content="{attr(description)}">
+  <meta name="twitter:image" content="{attr(absolute_url('img/og-default.jpg'))}">
+  <meta name="twitter:image:alt" content="{attr('Peskito y Medio · ' + spec['name'])}">
+
+  <link rel="stylesheet" href="{asset_url(TEMAS_DIR / spec['slug'], prefix + 'css/icons.css')}">
+  <link rel="stylesheet" href="{asset_url(TEMAS_DIR / spec['slug'], prefix + 'css/styles.css')}">
+  <link rel="stylesheet" href="{asset_url(TEMAS_DIR / spec['slug'], prefix + 'css/episodio.css')}">
+
+  {json_ld(collection_ld)}
+  {json_ld(breadcrumb_ld)}
+</head>
+<body>
+  {GENERATED_MARKER}
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+
+{topbar("../../", latest)}
+
+{site_header("../../", cta, active="")}
+
+  <main id="main">
+    <div class="container">
+      <nav class="ep-breadcrumb" aria-label="Migas de pan">
+        <ol>
+          <li><a href="../../">Inicio</a></li>
+          <li aria-current="page">{escape(spec['name'])}</li>
+        </ol>
+      </nav>
+    </div>
+
+    <section class="hub-hero" style="--hub-accent: {attr(spec['accent'])}">
+      <div class="container">
+        <span class="eyebrow"><i class="fa-solid {attr(spec['icon'])}" aria-hidden="true"></i> Tema peskiter</span>
+        <h1>{spec['h1_html']}</h1>
+        <p class="hub-lede">{escape(description)}</p>
+        <p class="hub-hero-meta"><strong>{len(members)}</strong> episodios publicados · <a href="{prefix}episodios/">Ver todo el archivo</a></p>
+      </div>
+    </section>
+
+    <section class="hub-intro">
+      <div class="container">
+        <div class="hub-intro-body">
+{intro_html}
+        </div>
+      </div>
+    </section>
+{game_html}{picks_html}
+    <section class="episodes hub-episodes" id="episodios">
+      <div class="episodes-bg" aria-hidden="true"></div>
+      <div class="container">
+        <div class="hub-section-head">
+          <span class="section-kicker">Todo el tema</span>
+          <h2>Todos los episodios de <span class="marker marker--orange">{escape(spec['name'])}</span></h2>
+        </div>
+        <div class="episode-grid">
+{cards}
+        </div>
+      </div>
+    </section>
+
+    <section class="hub-related" aria-labelledby="hub-related-title">
+      <div class="container">
+        <div class="hub-section-head">
+          <span class="section-kicker">Sigue explorando</span>
+          <h2 id="hub-related-title">Otros <span class="marker marker--teal">temas</span></h2>
+        </div>
+        <ul class="hub-topics-list">
+{others}
+        </ul>
+      </div>
+    </section>
+  </main>
+
+{site_footer("../../")}
+
+  <script src="{asset_url(TEMAS_DIR / spec['slug'], prefix + 'js/episode.js')}" defer></script>
 </body>
 </html>
 """
@@ -2759,6 +3537,32 @@ def cleanup_stale_pages(expected: set[str], dry_run: bool = False) -> int:
     return removed
 
 
+def cleanup_stale_hubs(dry_run: bool = False) -> int:
+    """Elimina carpetas de temas generadas que ya no existen en HUB_SPECS."""
+    if not TEMAS_DIR.is_dir():
+        return 0
+
+    removed = 0
+    keep = {spec["slug"] for spec in HUB_SPECS}
+    for folder in TEMAS_DIR.iterdir():
+        if not folder.is_dir() or folder.name in keep:
+            continue
+        page = folder / "index.html"
+        try:
+            content = page.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if GENERATED_MARKER not in content:
+            continue
+        if not dry_run:
+            try:
+                shutil.rmtree(folder)
+            except OSError:
+                continue
+        removed += 1
+    return removed
+
+
 def generate_site(
     episodes: list[dict],
     dry_run: bool = False,
@@ -2820,17 +3624,40 @@ def generate_site(
 
     removed = cleanup_stale_pages(expected, dry_run)
 
+    hub_count = 0
+    for spec in HUB_SPECS:
+        members = hub_members(spec, ordered)
+        if not members:
+            continue
+        hub_count += 1
+        if write_if_changed(
+            hub_path(spec),
+            build_hub_page(spec, members, latest),
+            dry_run,
+        ):
+            written += 1
+            if changed_urls is not None:
+                changed_urls.add(hub_url(spec))
+
+    removed += cleanup_stale_hubs(dry_run)
+
+    stamp_static_assets(dry_run)
+
     if dry_run:
         if written or removed:
             print(
                 "Páginas que se generarían: "
                 + str(written)
+                + " · temas: "
+                + str(hub_count)
                 + (" · se eliminarían " + str(removed) if removed else "")
             )
     else:
         print(
             "Páginas de episodio actualizadas: "
             + str(written)
+            + " · temas: "
+            + str(hub_count)
             + (" · eliminadas " + str(removed) if removed else "")
         )
 
