@@ -24,7 +24,7 @@ Es una web estática: no hay servidor, base de datos ni proceso de compilación.
 - Vídeo de presentación incrustado desde YouTube.
 - Sección de reconocimientos con los premios de la Asociación Podcast y los rankings de Goodpods.
 - Contadores de episodios y de cada categoría calculados en tiempo real.
-- **Juego de Bandas Sonoras** (`juegos/juegobsos/`): minijuego online para adivinar películas a partir de fragmentos de sus bandas sonoras. Banco de 288 películas frikis, 10 rondas, puntuación por acierto y rapidez, modo de dificultad (3/5/10 segundos), tarjeta de resultado para compartir y descargar, audio preview vía iTunes API sin almacenar archivos en el servidor y ranking online (diario, semanal, histórico e insignias, con consulta de días y semanas pasadas y tarjeta propia para compartir cada clasificación).
+- **Juego de Bandas Sonoras** (`juegos/juegobsos/`): minijuego online para adivinar películas a partir de fragmentos de sus bandas sonoras. Banco de 318 películas frikis, 10 rondas, puntuación por acierto y rapidez, modo de dificultad (3/5/10 segundos), tarjeta de resultado para compartir y descargar, audio preview vía iTunes API sin almacenar archivos en el servidor y ranking online (diario, semanal, histórico e insignias, con consulta de días y semanas pasadas y tarjeta propia para compartir cada clasificación).
 - Diseño adaptable a móvil, tableta y escritorio, con una estética de cómic y aire friki.
 - Navegación por teclado, textos alternativos y contraste cuidado.
 - Sin dependencias de JavaScript: solo HTML, CSS y JS del navegador.
@@ -127,7 +127,7 @@ La web incluye un minijuego online autocontenido en `juegos/juegobsos/index.html
 | Dato | Valor |
 |---|---|
 | URL | `https://www.peskitoymedio.es/juegos/juegobsos/` |
-| Banco de películas | 288 títulos frikis (cine, animación, sci-fi, cultos, ganadores del Óscar) |
+| Banco de películas | 318 títulos frikis (cine, animación, sci-fi, cultos, ganadores del Óscar) |
 | Rondas por partida | 10 |
 | Duración de cada pista | 3 s (Leyenda), 5 s (Normal) o 10 s (Relax) |
 | Puntuación | 100 puntos fijos por acierto + hasta 50 de bonus por rapidez (máx. 1500 por ronda) |

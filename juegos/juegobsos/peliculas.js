@@ -812,7 +812,7 @@ window.PELICULAS_BSO = [
   },
   {
     "titulo": "Tenet",
-    "consulta": "Tenet Ludwig Goransson Original Motion Picture Soundtrack"
+    "consulta": "FOILS Ludwig Goransson Tenet (Original Motion Picture Soundtrack)"
   },
   {
     "titulo": "Dumbo (1941)",
@@ -1161,5 +1161,125 @@ window.PELICULAS_BSO = [
   {
     "titulo": "El silencio de los corderos",
     "consulta": "Main Title Howard Shore The Silence of the Lambs (Soundtrack)"
+  },
+  {
+    "titulo": "Blancanieves y los siete enanitos",
+    "consulta": "Whistle While You Work Adriana Caselotti Snow White and the Seven Dwarfs (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "La bella durmiente",
+    "consulta": "Once Upon a Dream Mary Costa, Bill Shirley & Sleeping Beauty Chorus Disney's Greatest, Vol. 1"
+  },
+  {
+    "titulo": "Pinocho",
+    "consulta": "When You Wish Upon a Star Cliff Edwards & Disney Studio Chorus Pinocchio (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Iron Man",
+    "consulta": "Driving with the Top Down London Music Works The Definitive Superhero Themes Collection"
+  },
+  {
+    "titulo": "Capitán América: El primer Vengador",
+    "consulta": "Captain America March Alan Silvestri Captain America: The First Avenger (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Thor",
+    "consulta": "Earth to Asgard Patrick Doyle Thor (Soundtrack from the Motion Picture)"
+  },
+  {
+    "titulo": "Capitán América: El Soldado de Invierno",
+    "consulta": "Taking a Stand Henry Jackman Captain America: The Winter Soldier (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Ant-Man",
+    "consulta": "Theme from Ant-Man Christophe Beck Ant-Man (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Capitán América: Civil War",
+    "consulta": "Civil War Henry Jackman Captain America: Civil War (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Doctor Strange",
+    "consulta": "The Master of the Mystic End Credits Michael Giacchino Doctor Strange (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Spider-Man: Homecoming",
+    "consulta": "Spider-Man: Homecoming Suite Michael Giacchino Spider-Man: Homecoming (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Thor: Ragnarok",
+    "consulta": "Thor:Ragnarok Mark Mothersbaugh Thor: Ragnarok (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Pantera Negra",
+    "consulta": "Wakanda Ludwig Goransson Black Panther (Original Score)"
+  },
+  {
+    "titulo": "Capitana Marvel",
+    "consulta": "Captain Marvel Pinar Toprak Captain Marvel (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Shang-Chi y la leyenda de los Diez Anillos",
+    "consulta": "Xu Shang-Chi Joel P. West Shang-Chi and the Legend of the Ten Rings (Original Score)"
+  },
+  {
+    "titulo": "Eternals",
+    "consulta": "Eternals Theme Ramin Djawadi Eternals (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Doctor Strange en el multiverso de la locura",
+    "consulta": "Multiverse of Madness Danny Elfman Doctor Strange in the Multiverse of Madness (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Thunderbolts",
+    "consulta": "Thunderbolts* Son Lux Thunderbolts* (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Los 4 Fantásticos: Primeros pasos",
+    "consulta": "The Fantastic Four: First Steps Main Theme Extended Version Michael Giacchino"
+  },
+  {
+    "titulo": "The Batman",
+    "consulta": "The Batman Michael Giacchino The Batman (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Warcraft: El Origen",
+    "consulta": "Warcraft Ramin Djawadi Warcraft (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Náufrago",
+    "consulta": "End Credits Cast Away Brussels Philharmonic Alan Silvestri at Film Fest Gent"
+  },
+  {
+    "titulo": "Van Helsing",
+    "consulta": "Transylvania 1887 Alan Silvestri Van Helsing (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "Regreso al futuro 3",
+    "consulta": "Back to the Future Part III Doubleback Alan Silvestri"
+  },
+  {
+    "titulo": "Creed",
+    "consulta": "End Credits - Creed Ludwig Goransson Creed (Original Motion Picture Score)"
+  },
+  {
+    "titulo": "Dinosaurio",
+    "consulta": "The Egg Travels James Newton Howard Dinosaur (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "El Protegido",
+    "consulta": "The Orange Man James Newton Howard Unbreakable (Original Motion Picture Score)"
+  },
+  {
+    "titulo": "Señales",
+    "consulta": "In the Cornfield James Newton Howard Signs (Original Score)"
+  },
+  {
+    "titulo": "King Kong (2005)",
+    "consulta": "King Kong James Newton Howard King Kong (Original Motion Picture Soundtrack)"
+  },
+  {
+    "titulo": "La joven del agua",
+    "consulta": "Prologue James Newton Howard Lady In the Water"
   }
 ];
