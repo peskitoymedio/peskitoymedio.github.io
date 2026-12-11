@@ -2623,13 +2623,13 @@ HUB_SPECS = [
         ),
         "intro": [
             "La música es uno de los pilares de Peskito y Medio. En cada programa "
-            "Malcolm y compañía abren el atril para hablar de compositores, temas y "
-            "momentos que hacen que una escena funcione: desde el John Williams más "
-            "épico hasta las melodías de videojuegos que se han ganado un hueco en la "
-            "historia del cine. Aquí encontrarás monográficos, concursos como «¿Oscar, "
-            "sí o no?» o «Secuelas Pipongueras», repasos a las carreras de Hans Zimmer, "
-            "Jerry Goldsmith, Michael Giacchino o Alan Silvestri, y debates sobre si una "
-            "canción original puede arruinar o salvar una película.",
+            "Malcolm abre el atril para hablar de compositores, temas y momentos que "
+            "hacen que una escena funcione en el cine: desde el John Williams más épico "
+            "hasta las melodías de videojuegos que se han ganado un hueco en la historia. "
+            "Aquí encontrarás monográficos, concursos como «¿Oscar, sí o no?» o «Especial "
+            "Fantasía», repasos a las carreras de Hans Zimmer, Jerry Goldsmith, Michael "
+            "Giacchino o Alan Silvestri, y debates sobre si una canción original puede "
+            "arruinar o salvar una película.",
             "Si te gusta escuchar una banda sonora con auriculares y adivinar en qué "
             "película suena cada compás, este es tu tema. También puedes poner a prueba "
             "tu oído con el juego de bandas sonoras del podcast.",
@@ -2656,7 +2656,7 @@ HUB_SPECS = [
             ),
             (
                 "pym-56-xiv-jornadas-de-juegos-de-mesa-queremos-jugar-melo-movie-bandas-sonoras-de-juegos",
-                "Bandas sonoras de videojuegos, con Melo Movie de fondo.",
+                "Bandas sonoras de videojuegos.",
             ),
             (
                 "pym-5-hora-de-peskitos-nobuta-wo-produce-gyoza-bsos-oscars-si-o-no-la-forma-del-agua",
@@ -2724,8 +2724,8 @@ HUB_SPECS = [
                 "Festival Internacional de Juegos de Córdoba 2026.",
             ),
             (
-                "pym-1-todo-es-especial-hoy-veneno-inc-mansiones-de-la-locura-elantris",
-                "El primer programa: Mansiones de la Locura.",
+                "pym-6-vamos-a-jugar-y-el-ultimo-hombre-rising-for-the-throne-lords-of-xidit-bsos",
+                "Clásicos de la casa: Rising for the Throne y Lords of Xidit.",
             ),
             (
                 "pym-56-xiv-jornadas-de-juegos-de-mesa-queremos-jugar-melo-movie-bandas-sonoras-de-juegos",
@@ -2748,7 +2748,7 @@ HUB_SPECS = [
             "Las Noona Sisters tienen un rincón fijo en Peskito y Medio. Aquí reunimos "
             "los episodios en los que Corea del Sur se cuela en el menú: doramas como "
             "«Boys Over Flowers», «It's Okay to Not Be Okay», «Navillera», «Las células "
-            "de Yumi» o «Melo Movie»; películas como «Walking to Busan»; y una despensa "
+            "de Yumi» o «Melo Movie»; películas como «Train to Busan»; y una despensa "
             "que va del kimchi al tteokbokki, el jajangmyeon, el samgyeopsal o el pollo "
             "coreano. También hay espacio para el K-pop, los webtoons y las adaptaciones "
             "que saltan del cómic a la pantalla.",
@@ -2798,7 +2798,7 @@ HUB_SPECS = [
             ),
             (
                 "pym-19-la-peskita-caballero-spiderlight-it-s-okay-to-not-be-okay-bsos-duelo-de-leyendas",
-                "It's Okay to Not Be Okay y duelo de leyendas.",
+                "It's Okay to Not Be Okay.",
             ),
             (
                 "pym-61-el-imperio-del-silencio-las-celulas-de-yumi-bsos-pelis-de-videojuegos",
@@ -2823,9 +2823,9 @@ HUB_SPECS = [
             "protagonistas: recomendaciones de títulos como Owlboy, Dave the Diver, Dredge, "
             "Punch Club, Absolum o Snufkin; especiales monográficos sobre videojuegos; y "
             "esos programas temáticos en los que los juegos se cuelan en cada sección. "
-            "También hay hueco para las bandas sonoras de videojuegos, los juegos de rol de "
-            "Star Wars y las conversaciones sobre por qué un píxel bien puesto puede "
-            "emocionar más que un presupuesto de doscientos millones.",
+            "También hay hueco para las bandas sonoras de videojuegos y las "
+            "conversaciones sobre por qué un píxel bien puesto puede emocionar más que un "
+            "presupuesto de doscientos millones.",
             "Si eres de los que leen los créditos hasta el final y guardan la caja de su "
             "juego favorito, este es tu rincón.",
         ],
@@ -2865,11 +2865,11 @@ HUB_SPECS = [
             ),
             (
                 "pym-50-de-nada-kung-fu-contra-los-7-vampiros-de-oro-hija-de-la-frontera-dave-the-diver",
-                "Dave the Diver y Kung Fu contra los 7 vampiros de oro.",
+                "Dave the Diver.",
             ),
             (
                 "pym-34-peskiraemon-jedi-fallen-order-dice-flick-hanamikoji-promesa-de-sangre-bsos-marvel",
-                "Jedi Fallen Order, Dice Flick y Hanamikoji.",
+                "Jedi Fallen Order.",
             ),
         ],
     },
