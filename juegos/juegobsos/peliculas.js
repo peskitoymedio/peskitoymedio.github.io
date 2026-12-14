@@ -132,7 +132,7 @@ window.PELICULAS_BSO = [
   },
   {
     "titulo": "Encanto",
-    "consulta": "We Don't Talk About Bruno lin"
+    "consulta": "We Don’t Talk About Bruno (From Encanto)"
   },
   {
     "titulo": "Los Goonies",
